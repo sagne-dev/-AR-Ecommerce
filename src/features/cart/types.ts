@@ -1,4 +1,5 @@
 export interface CartItem {
+  serverCartItemId?: string;
   productId: string;
   productSlug: string;
   productName: string;

@@ -1,9 +1,13 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { ProductGrid } from "@/components/products/ProductGrid";
-import { filterProducts } from "@/features/products/data/mock-products";
-import type { ProductCategorySlug } from "@/features/products/types";
+import {
+  filterProducts,
+  MOCK_PRODUCTS,
+} from "@/features/products/data/mock-products";
+import type { Product, ProductCategorySlug } from "@/features/products/types";
+import { fetchProductsApi } from "@/lib/api-client";
 
 interface ProductCatalogClientProps {
   initialCategory?: ProductCategorySlug | "all";
@@ -36,18 +40,78 @@ export function ProductCatalogClient({
   const [sort, setSort] = useState<"relevance" | "price-asc" | "price-desc">(
     "relevance",
   );
+  const [apiProducts, setApiProducts] = useState<Product[] | null>(null);
 
-  const filteredProducts = useMemo(
-    () =>
-      filterProducts({
+  useEffect(() => {
+    const controller = new AbortController();
+    const sortMap = {
+      relevance: "relevance",
+      "price-asc": "price_asc",
+      "price-desc": "price_desc",
+    } as const;
+
+    void fetchProductsApi(
+      {
         category,
-        gender,
-        search,
-        size: selectedSize,
-        sort,
-      }),
-    [category, gender, search, selectedSize, sort],
-  );
+        search: search.trim() || undefined,
+        sort: sortMap[sort],
+        limit: 48,
+      },
+      controller.signal,
+    )
+      .then((res) => {
+        if (res.data.length === 0) {
+          setApiProducts(null);
+          return;
+        }
+        const mapped: Product[] = res.data.map((apiItem) => {
+          const fallback = MOCK_PRODUCTS.find((p) => p.slug === apiItem.slug);
+          return {
+            id: apiItem.id,
+            slug: apiItem.slug,
+            name: apiItem.name,
+            category:
+              (apiItem.category.slug as ProductCategorySlug) ?? "jackets",
+            categoryLabel: apiItem.category.name,
+            gender: fallback?.gender ?? "unisex",
+            price: Number(apiItem.price),
+            compareAtPrice: fallback?.compareAtPrice,
+            currency: "USD",
+            description: apiItem.description,
+            fit: fallback?.fit ?? "Regular fit.",
+            fabric: fallback?.fabric ?? "Premium natural fibers.",
+            care: fallback?.care ?? "Follow garment care label.",
+            featured: fallback?.featured ?? true,
+            images:
+              apiItem.assets.length > 0
+                ? apiItem.assets.map((a) => a.url)
+                : (fallback?.images ?? ["/images/solene-blazer.jpg"]),
+            colors: fallback?.colors ?? [{ name: "Default", hex: "#18181B" }],
+            sizes: fallback?.sizes ?? ["S", "M", "L"],
+            variants: fallback?.variants ?? [],
+          };
+        });
+        setApiProducts(mapped);
+      })
+      .catch(() => {
+        setApiProducts(null);
+      });
+
+    return () => controller.abort();
+  }, [category, search, sort]);
+
+  const filteredProducts = useMemo(() => {
+    if (apiProducts && gender === "all" && !selectedSize) {
+      return apiProducts;
+    }
+    return filterProducts({
+      category,
+      gender,
+      search,
+      size: selectedSize,
+      sort,
+    });
+  }, [apiProducts, category, gender, search, selectedSize, sort]);
 
   const hasActiveFilters =
     category !== "all" ||

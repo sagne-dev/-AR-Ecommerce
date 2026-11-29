@@ -2,10 +2,11 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useCart } from "@/features/cart/context/CartContext";
 import { useFavorites } from "@/features/favorites/context/FavoritesContext";
 import type { Product } from "@/features/products/types";
+import { fetchProductBySlugApi } from "@/lib/api-client";
 import { formatPrice } from "@/lib/format";
 
 interface ProductDetailClientProps {
@@ -13,6 +14,7 @@ interface ProductDetailClientProps {
 }
 
 export function ProductDetailClient({ product }: ProductDetailClientProps) {
+  const [liveProduct, setLiveProduct] = useState<Product>(product);
   const [selectedImageIndex, setSelectedImageIndex] = useState(0);
   const [selectedSize, setSelectedSize] = useState(product.sizes[0] ?? "S");
   const [selectedColor, setSelectedColor] = useState(
@@ -21,17 +23,44 @@ export function ProductDetailClient({ product }: ProductDetailClientProps) {
   const [addedToCart, setAddedToCart] = useState(false);
   const { addItem } = useCart();
   const { isFavorite, toggleFavorite } = useFavorites();
-  const wishlisted = isFavorite(product.id);
+  const wishlisted = isFavorite(liveProduct.id);
   const [openSection, setOpenSection] = useState<
     "offers" | "details" | "delivery" | null
   >("details");
 
-  const activeVariant = product.variants.find(
+  useEffect(() => {
+    const controller = new AbortController();
+    void fetchProductBySlugApi(product.slug, controller.signal)
+      .then((res) => {
+        setLiveProduct((prev) => ({
+          ...prev,
+          id: res.data.id,
+          price: Number(res.data.price),
+          variants:
+            res.data.variants.length > 0
+              ? res.data.variants.map((v) => ({
+                  id: v.id,
+                  size: v.size ?? "One Size",
+                  color: v.color ?? "Default",
+                  sku: v.sku,
+                  stockQuantity: v.stockQuantity,
+                }))
+              : prev.variants,
+        }));
+      })
+      .catch(() => {
+        // Keep SSR mock product when database is unavailable
+      });
+
+    return () => controller.abort();
+  }, [product.slug]);
+
+  const activeVariant = liveProduct.variants.find(
     (variant) =>
       variant.size === selectedSize && variant.color === selectedColor,
   );
   const isSelectedSizeAvailable = (size: string) =>
-    product.variants.some(
+    liveProduct.variants.some(
       (variant) =>
         variant.size === size &&
         variant.color === selectedColor &&
@@ -39,23 +68,23 @@ export function ProductDetailClient({ product }: ProductDetailClientProps) {
     );
 
   const mainImage =
-    product.images[selectedImageIndex] ??
-    product.images[0] ??
+    liveProduct.images[selectedImageIndex] ??
+    liveProduct.images[0] ??
     "/images/solene-blazer.jpg";
 
   function handleAddToCart() {
     if (!activeVariant || activeVariant.stockQuantity <= 0) return;
     addItem({
-      productId: product.id,
-      productSlug: product.slug,
-      productName: product.name,
+      productId: liveProduct.id,
+      productSlug: liveProduct.slug,
+      productName: liveProduct.name,
       variantId: activeVariant.id,
       sku: activeVariant.sku,
       size: activeVariant.size,
       color: activeVariant.color,
-      unitPrice: product.price,
-      currency: product.currency,
-      imageUrl: product.images[0] ?? "/images/solene-blazer.jpg",
+      unitPrice: liveProduct.price,
+      currency: liveProduct.currency,
+      imageUrl: liveProduct.images[0] ?? "/images/solene-blazer.jpg",
       quantity: 1,
     });
     setAddedToCart(true);

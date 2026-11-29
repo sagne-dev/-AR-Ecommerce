@@ -131,4 +131,38 @@ test.describe("Storefront navigation and catalog", () => {
     await expect(page.getByTestId("header-favorites-count")).toHaveText("0");
     await expect(page.getByText("No saved items yet")).toBeVisible();
   });
+
+  test("mock checkout validates shipping fields and handles database-offline state honestly", async ({
+    page,
+  }) => {
+    await page.goto("/checkout");
+    await expect(page.getByText("Your shopping bag is empty")).toBeVisible();
+
+    await page.goto("/products/solene-blazer");
+    await page.getByRole("radio", { name: "M" }).click();
+    await page.getByRole("button", { name: "Add to Cart" }).click();
+    await page.getByRole("link", { name: "View Bag" }).click();
+
+    await page.getByRole("link", { name: "Proceed to Mock Checkout" }).click();
+    await expect(page).toHaveURL(/\/checkout/);
+    await expect(page.getByText(/Mock Checkout Notice:/i)).toBeVisible();
+
+    await page.getByRole("button", { name: "Place Mock Order" }).click();
+    await expect(
+      page.getByText("Full name must be at least 2 characters."),
+    ).toBeVisible();
+
+    await page.getByLabel("Full Name").fill("Alex Mercer");
+    await page.getByLabel("Email Address").fill("alex@example.com");
+    await page.getByLabel("Street Address").fill("123 Atelier Way");
+    await page.getByLabel("City").fill("San Francisco");
+    await page.getByLabel("Postal Code").fill("94107");
+    await page.getByRole("button", { name: "Place Mock Order" }).click();
+
+    await expect(
+      page.getByText(
+        /PostgreSQL is not connected in this environment|Mock Order Recorded/i,
+      ),
+    ).toBeVisible();
+  });
 });

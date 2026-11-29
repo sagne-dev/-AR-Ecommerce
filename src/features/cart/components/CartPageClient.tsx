@@ -11,13 +11,30 @@ export function CartPageClient() {
     itemCount,
     subtotal,
     isHydrated,
+    apiError,
     updateQuantity,
     removeItem,
     clearCart,
+    clearApiError,
   } = useCart();
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-10 lg:py-12">
+      {apiError && (
+        <div
+          role="alert"
+          className="mb-6 flex items-center justify-between rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-800"
+        >
+          <span>{apiError}</span>
+          <button
+            type="button"
+            onClick={clearApiError}
+            className="font-medium underline"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
       <div className="mb-8 flex flex-col justify-between gap-2 border-b border-zinc-200 pb-5 sm:flex-row sm:items-end">
         <div>
           <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-zinc-500">

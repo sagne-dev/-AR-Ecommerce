@@ -46,14 +46,12 @@ export function CartSummaryCard({
       </div>
 
       <div className="mt-6 space-y-3">
-        <button
-          type="button"
-          disabled
-          aria-disabled="true"
-          className="w-full cursor-not-allowed rounded-full bg-zinc-300 px-6 py-3.5 text-xs font-medium text-zinc-600 sm:text-sm"
+        <Link
+          href="/checkout"
+          className="flex w-full items-center justify-center rounded-full bg-[#18181B] px-6 py-3.5 text-xs font-medium text-white transition-colors hover:bg-zinc-800 sm:text-sm"
         >
-          Checkout (Available in Next Milestone)
-        </button>
+          Proceed to Mock Checkout
+        </Link>
 
         <Link
           href="/products"
