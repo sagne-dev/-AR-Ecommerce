@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useState } from "react";
+import { useFavorites } from "@/features/favorites/context/FavoritesContext";
 import type { Product } from "@/features/products/types";
 import { formatPrice } from "@/lib/format";
 
@@ -11,7 +11,8 @@ interface ProductCardProps {
 }
 
 export function ProductCard({ product }: ProductCardProps) {
-  const [wishlisted, setWishlisted] = useState(false);
+  const { isFavorite, toggleFavorite } = useFavorites();
+  const wishlisted = isFavorite(product.id);
   const primaryImage = product.images[0] ?? "/images/solene-blazer.jpg";
 
   return (
@@ -43,7 +44,7 @@ export function ProductCard({ product }: ProductCardProps) {
 
         <button
           type="button"
-          onClick={() => setWishlisted((prev) => !prev)}
+          onClick={() => toggleFavorite(product.id)}
           aria-label={
             wishlisted
               ? `Remove ${product.name} from wishlist`

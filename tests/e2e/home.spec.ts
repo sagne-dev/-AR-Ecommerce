@@ -77,4 +77,58 @@ test.describe("Storefront navigation and catalog", () => {
       page.getByRole("button", { name: "Start Camera" }),
     ).toBeVisible();
   });
+
+  test("shopping cart supports empty state, adding variants, updating quantities, and removing items", async ({
+    page,
+  }) => {
+    await page.goto("/cart");
+    await expect(page.getByText("Your shopping bag is empty")).toBeVisible();
+
+    await page.goto("/products/solene-blazer");
+    await page.getByRole("radio", { name: "M" }).click();
+    await page.getByRole("button", { name: "Add to Cart" }).click();
+
+    await expect(page.getByTestId("header-cart-count")).toHaveText("1");
+    await page.getByRole("link", { name: "View Bag" }).click();
+
+    await expect(page).toHaveURL(/\/cart/);
+    await expect(page.getByText("Solene Blazer")).toBeVisible();
+
+    await page
+      .getByRole("button", { name: /Increase quantity of Solene Blazer/i })
+      .click();
+    await expect(page.getByTestId("header-cart-count")).toHaveText("2");
+    await expect(page.getByText("$398.00 USD").first()).toBeVisible();
+
+    await page
+      .getByRole("button", { name: /Decrease quantity of Solene Blazer/i })
+      .click();
+    await expect(page.getByTestId("header-cart-count")).toHaveText("1");
+
+    await page
+      .getByRole("button", { name: /Remove Solene Blazer/i })
+      .click();
+    await expect(page.getByText("Your shopping bag is empty")).toBeVisible();
+  });
+
+  test("favorites persist across pages and can be viewed and removed on /favorites", async ({
+    page,
+  }) => {
+    await page.goto("/products");
+    await page
+      .getByRole("button", { name: /Add Solene Blazer to wishlist/i })
+      .click();
+
+    await expect(page.getByTestId("header-favorites-count")).toHaveText("1");
+    await page.getByRole("link", { name: /Saved items/i }).click();
+
+    await expect(page).toHaveURL(/\/favorites/);
+    await expect(page.getByText("Solene Blazer")).toBeVisible();
+
+    await page
+      .getByRole("button", { name: /Remove Solene Blazer from wishlist/i })
+      .click();
+    await expect(page.getByTestId("header-favorites-count")).toHaveText("0");
+    await expect(page.getByText("No saved items yet")).toBeVisible();
+  });
 });

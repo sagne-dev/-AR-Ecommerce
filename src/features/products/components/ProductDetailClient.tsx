@@ -3,6 +3,8 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
+import { useCart } from "@/features/cart/context/CartContext";
+import { useFavorites } from "@/features/favorites/context/FavoritesContext";
 import type { Product } from "@/features/products/types";
 import { formatPrice } from "@/lib/format";
 
@@ -16,8 +18,10 @@ export function ProductDetailClient({ product }: ProductDetailClientProps) {
   const [selectedColor, setSelectedColor] = useState(
     product.colors[0]?.name ?? "Default",
   );
-  const [wishlisted, setWishlisted] = useState(false);
   const [addedToCart, setAddedToCart] = useState(false);
+  const { addItem } = useCart();
+  const { isFavorite, toggleFavorite } = useFavorites();
+  const wishlisted = isFavorite(product.id);
   const [openSection, setOpenSection] = useState<
     "offers" | "details" | "delivery" | null
   >("details");
@@ -41,6 +45,19 @@ export function ProductDetailClient({ product }: ProductDetailClientProps) {
 
   function handleAddToCart() {
     if (!activeVariant || activeVariant.stockQuantity <= 0) return;
+    addItem({
+      productId: product.id,
+      productSlug: product.slug,
+      productName: product.name,
+      variantId: activeVariant.id,
+      sku: activeVariant.sku,
+      size: activeVariant.size,
+      color: activeVariant.color,
+      unitPrice: product.price,
+      currency: product.currency,
+      imageUrl: product.images[0] ?? "/images/solene-blazer.jpg",
+      quantity: 1,
+    });
     setAddedToCart(true);
     setTimeout(() => setAddedToCart(false), 2200);
   }
@@ -214,7 +231,7 @@ export function ProductDetailClient({ product }: ProductDetailClientProps) {
 
             <button
               type="button"
-              onClick={() => setWishlisted((prev) => !prev)}
+              onClick={() => toggleFavorite(product.id)}
               aria-label={wishlisted ? "Remove from wishlist" : "Add to wishlist"}
               aria-pressed={wishlisted}
               className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full border border-zinc-200 text-zinc-700 transition-colors hover:border-zinc-900 hover:text-zinc-900"
@@ -236,14 +253,22 @@ export function ProductDetailClient({ product }: ProductDetailClientProps) {
             </button>
           </div>
 
-          {/* Virtual Try-On Entry Point */}
-          <div className="mt-3">
+          {/* Virtual Try-On & View Bag Entry Points */}
+          <div className="mt-3 flex flex-col gap-2 sm:flex-row">
             <Link
               href={`/try-on?product=${product.slug}`}
-              className="flex w-full items-center justify-center gap-2 rounded-full border border-zinc-900 bg-white px-6 py-3 text-xs font-medium text-zinc-900 transition-colors hover:bg-zinc-50 sm:text-sm"
+              className="flex flex-1 items-center justify-center gap-2 rounded-full border border-zinc-900 bg-white px-6 py-3 text-xs font-medium text-zinc-900 transition-colors hover:bg-zinc-50 sm:text-sm"
             >
               Try It On
             </Link>
+            {addedToCart && (
+              <Link
+                href="/cart"
+                className="flex items-center justify-center rounded-full border border-zinc-200 bg-zinc-50 px-6 py-3 text-xs font-medium text-zinc-900 transition-colors hover:border-zinc-900 sm:text-sm"
+              >
+                View Bag
+              </Link>
+            )}
           </div>
 
           {/* Accordion Cards (matching product_detail.png) */}

@@ -2,6 +2,8 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { useCart } from "@/features/cart/context/CartContext";
+import { useFavorites } from "@/features/favorites/context/FavoritesContext";
 
 interface HeaderProps {
   activePath?: string;
@@ -18,6 +20,8 @@ const NAV_LINKS = [
 
 export function Header({ activePath = "/" }: HeaderProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const { itemCount } = useCart();
+  const { favoriteCount } = useFavorites();
 
   return (
     <header className="sticky top-0 z-40 border-b border-zinc-200 bg-white/95 backdrop-blur-sm">
@@ -117,14 +121,14 @@ export function Header({ activePath = "/" }: HeaderProps) {
           </Link>
 
           <Link
-            href="/products"
-            aria-label="Saved items"
-            className="hidden rounded-full p-2 text-zinc-700 transition-colors hover:bg-zinc-100 hover:text-zinc-900 sm:inline-flex"
+            href="/favorites"
+            aria-label={`Saved items (${favoriteCount} favorites)`}
+            className="relative inline-flex rounded-full p-2 text-zinc-700 transition-colors hover:bg-zinc-100 hover:text-zinc-900"
           >
             <svg
               className="h-4 w-4"
               viewBox="0 0 24 24"
-              fill="none"
+              fill={favoriteCount > 0 ? "currentColor" : "none"}
               stroke="currentColor"
               strokeWidth="1.5"
               aria-hidden="true"
@@ -135,11 +139,17 @@ export function Header({ activePath = "/" }: HeaderProps) {
                 d="M21 8.25c0-2.485-2.099-4.5-4.688-4.5-1.935 0-3.597 1.126-4.312 2.733-.715-1.607-2.377-2.733-4.313-2.733C5.1 3.75 3 5.765 3 8.25c0 7.22 9 12 9 12s9-4.78 9-12Z"
               />
             </svg>
+            <span
+              data-testid="header-favorites-count"
+              className="absolute -right-0.5 -top-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-zinc-900 text-[10px] font-medium text-white"
+            >
+              {favoriteCount}
+            </span>
           </Link>
 
           <Link
-            href="/products"
-            aria-label="Shopping bag"
+            href="/cart"
+            aria-label={`Shopping bag (${itemCount} items)`}
             className="relative rounded-full p-2 text-zinc-700 transition-colors hover:bg-zinc-100 hover:text-zinc-900"
           >
             <svg
@@ -156,8 +166,11 @@ export function Header({ activePath = "/" }: HeaderProps) {
                 d="M15.75 10.5V6a3.75 3.75 0 1 0-7.5 0v4.5m11.356-1.993 1.263 12c.07.665-.45 1.243-1.119 1.243H4.25a1.125 1.125 0 0 1-1.12-1.243l1.264-12A1.125 1.125 0 0 1 5.513 7.5h12.974c.576 0 1.059.435 1.119 1.007Z"
               />
             </svg>
-            <span className="absolute -right-0.5 -top-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-zinc-900 text-[10px] font-medium text-white">
-              0
+            <span
+              data-testid="header-cart-count"
+              className="absolute -right-0.5 -top-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-zinc-900 text-[10px] font-medium text-white"
+            >
+              {itemCount}
             </span>
           </Link>
         </div>
