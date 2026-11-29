@@ -168,4 +168,31 @@ test.describe("Storefront navigation and catalog", () => {
       ),
     ).toBeVisible();
   });
+
+  test("Virtual Try-On switches between Live Body AR, In Space (3D Preview), and AI Photo Try-On", async ({
+    page,
+  }) => {
+    await page.goto("/try-on");
+    await expect(
+      page.getByRole("tab", { name: "Live Body AR" }),
+    ).toHaveAttribute("aria-selected", "true");
+
+    await page.getByRole("tab", { name: "In Space (3D Preview)" }).click();
+    await expect(
+      page.getByText(/3D In-Space Preview/i),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: "Reset View" }),
+    ).toBeVisible();
+
+    await page.getByRole("tab", { name: "AI Photo Try-On" }).click();
+    await expect(
+      page.getByRole("button", { name: "Generate AI Try-On" }),
+    ).toBeVisible();
+
+    await page.getByRole("button", { name: "Generate AI Try-On" }).click();
+    await expect(
+      page.getByText(/Please upload a photo first/i),
+    ).toBeVisible();
+  });
 });

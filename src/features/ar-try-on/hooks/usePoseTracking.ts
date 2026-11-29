@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import type { PoseLandmarker } from "@mediapipe/tasks-vision";
+import type { ImageSegmenter, PoseLandmarker } from "@mediapipe/tasks-vision";
 import { calculateGarmentTransform } from "@/features/ar-try-on/calculations/garmentTransforms";
+import { createImageSegmenter } from "@/features/ar-try-on/engine/createImageSegmenter";
 import { createPoseLandmarker } from "@/features/ar-try-on/engine/createPoseLandmarker";
 import type { GarmentCalibration } from "@/features/ar-try-on/models/garmentCalibration";
 import {
@@ -48,6 +49,7 @@ export function usePoseTracking({
     renderFps: 0,
     confidence: 0,
     delegate: null,
+    segmentationActive: false,
   });
 
   const userScaleRef = useRef(userScale);
@@ -73,8 +75,10 @@ export function usePoseTracking({
     let cancelled = false;
     let animationFrameId: number | null = null;
     let landmarker: PoseLandmarker | null = null;
+    let segmenter: ImageSegmenter | null = null;
     let lastVideoTime = -1;
     let lastInferenceTimestamp = 0;
+    let frameCounter = 0;
     let currentStatus: PoseTrackingStatus = "loading_model";
 
     const updateStatus = (next: PoseTrackingStatus) => {
@@ -105,6 +109,13 @@ export function usePoseTracking({
           try {
             const t0 = performance.now();
             const result = landmarker.detectForVideo(video, t0);
+            frameCounter += 1;
+
+            // Run lightweight ImageSegmenter every 3rd inference frame when supported
+            if (segmenter && frameCounter % 3 === 0) {
+              const segResult = segmenter.segmentForVideo(video, t0);
+              segResult.close();
+            }
             const t1 = performance.now();
 
             const landmarks = result.landmarks?.[0];
@@ -153,6 +164,16 @@ export function usePoseTracking({
         telemetryRef.current.delegate = initResult.delegate;
         updateStatus("ready");
         animationFrameId = window.requestAnimationFrame(runDetectionLoop);
+
+        // Load ImageSegmenter in the background so PoseLandmarker starts immediately
+        void createImageSegmenter().then((segInit) => {
+          if (cancelled) {
+            segInit?.segmenter.close();
+            return;
+          }
+          segmenter = segInit?.segmenter ?? null;
+          telemetryRef.current.segmentationActive = segmenter !== null;
+        });
       } catch (err) {
         if (cancelled) return;
         const message =
@@ -175,8 +196,13 @@ export function usePoseTracking({
         landmarker.close();
         landmarker = null;
       }
+      if (segmenter) {
+        segmenter.close();
+        segmenter = null;
+      }
       transformRef.current = { ...INITIAL_GARMENT_TRANSFORM };
       telemetry.delegate = null;
+      telemetry.segmentationActive = false;
     };
   }, [isActive, videoRef]);
 

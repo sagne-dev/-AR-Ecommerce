@@ -72,6 +72,7 @@ export interface PoseTelemetry {
   renderFps: number;
   confidence: number;
   delegate: "GPU" | "CPU" | null;
+  segmentationActive: boolean;
 }
 
 export const INITIAL_GARMENT_TRANSFORM: GarmentTransform = {

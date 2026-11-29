@@ -19,7 +19,7 @@ const RIGHT_WRIST = 16;
 const LEFT_HIP = 23;
 const RIGHT_HIP = 24;
 
-const MIN_VISIBILITY = 0.4;
+const MIN_VISIBILITY = 0.25;
 
 function isValidLandmark(
   landmark: NormalizedLandmark | undefined,
@@ -83,8 +83,8 @@ function computeArmOccluder(
   const length = Math.max(Math.hypot(armDx, armDy), Math.hypot(dx, dy) * 0.5);
   const rotationZ = Math.atan2(armDy || dy, armDx || dx) - Math.PI / 2;
 
-  // MediaPipe z is negative toward the camera; place occluder in front of garment when arm is forward
-  const isForward = elbowZWorld < shoulderZWorld - 0.04;
+  // MediaPipe z is negative toward the camera; only occlude when arm is clearly raised forward
+  const isForward = elbowZWorld < shoulderZWorld - 0.12;
   const occluderZ = isForward ? torsoDepth * 0.65 : -torsoDepth * 0.6;
 
   return {

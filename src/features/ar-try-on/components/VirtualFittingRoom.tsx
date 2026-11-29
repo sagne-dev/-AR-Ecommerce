@@ -4,6 +4,7 @@ import dynamic from "next/dynamic";
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { AiPhotoTryOnPanel } from "@/features/ar-try-on/components/AiPhotoTryOnPanel";
 import { useCamera } from "@/features/ar-try-on/hooks/useCamera";
 import { usePoseTracking } from "@/features/ar-try-on/hooks/usePoseTracking";
 import { getGarmentCalibration } from "@/features/ar-try-on/models/garmentCalibration";
@@ -26,6 +27,16 @@ const ARGarmentScene = dynamic(
     ),
   { ssr: false },
 );
+
+const InSpaceGarmentViewer = dynamic(
+  () =>
+    import("@/features/ar-try-on/components/InSpaceGarmentViewer").then(
+      (mod) => mod.InSpaceGarmentViewer,
+    ),
+  { ssr: false },
+);
+
+type TryOnMode = "live-ar" | "in-space" | "ai-photo";
 
 const CATEGORY_TABS: Array<{ label: string; value: ProductCategorySlug | "all" }> = [
   { label: "All", value: "all" },
@@ -80,12 +91,14 @@ export function VirtualFittingRoom({
     ProductCategorySlug | "all"
   >("all");
   const [garmentScale, setGarmentScale] = useState(1);
+  const [tryOnMode, setTryOnMode] = useState<TryOnMode>("live-ar");
   const [showTelemetry, setShowTelemetry] = useState(false);
   const [telemetryDisplay, setTelemetryDisplay] = useState<PoseTelemetry>({
     inferenceMs: 0,
     renderFps: 0,
     confidence: 0,
     delegate: null,
+    segmentationActive: false,
   });
   const [snapshotUrl, setSnapshotUrl] = useState<string | null>(null);
   const [snapshotError, setSnapshotError] = useState<string | null>(null);
@@ -219,13 +232,64 @@ export function VirtualFittingRoom({
       </div>
 
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:gap-10">
-        {/* Central Camera / AR Preview Area */}
+        {/* Central Camera / 3D / AI Preview Area */}
         <section
           aria-label="Camera preview and AR fitting canvas"
           className="lg:col-span-7"
         >
+          {/* Unified Mode Switcher */}
+          <div
+            role="tablist"
+            aria-label="Virtual try-on modes"
+            className="mb-4 flex flex-wrap gap-2"
+          >
+            {(
+              [
+                { id: "live-ar", label: "Live Body AR" },
+                { id: "in-space", label: "In Space (3D Preview)" },
+                { id: "ai-photo", label: "AI Photo Try-On" },
+              ] as const
+            ).map((modeTab) => {
+              const active = tryOnMode === modeTab.id;
+              return (
+                <button
+                  key={modeTab.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => {
+                    if (modeTab.id !== "live-ar" && isCameraActive) {
+                      stopCamera();
+                    }
+                    setTryOnMode(modeTab.id);
+                  }}
+                  className={`rounded-full px-4 py-2 text-xs font-medium transition-colors ${
+                    active
+                      ? "bg-zinc-900 text-white"
+                      : "border border-zinc-200 bg-white text-zinc-700 hover:border-zinc-900 hover:text-zinc-900"
+                  }`}
+                >
+                  {modeTab.label}
+                </button>
+              );
+            })}
+          </div>
+
           <div className="relative aspect-[3/4] w-full overflow-hidden rounded-2xl border border-zinc-200 bg-zinc-100 sm:aspect-[4/5] lg:min-h-[560px]">
-            {/* Live Video Layer (mirrored for natural fitting-room view) */}
+            {tryOnMode === "in-space" ? (
+              <InSpaceGarmentViewer
+                garmentColor={primaryGarmentColor}
+                garmentStyle={calibration.garmentStyle}
+                modelUrl={calibration.modelUrl}
+              />
+            ) : tryOnMode === "ai-photo" ? (
+              <AiPhotoTryOnPanel
+                productSlug={selectedProduct.slug}
+                productName={selectedProduct.name}
+              />
+            ) : (
+              <>
+                {/* Live Video Layer (mirrored for natural fitting-room view) */}
             <video
               ref={videoRef}
               playsInline
@@ -367,7 +431,8 @@ export function VirtualFittingRoom({
                     Inference: {telemetryDisplay.inferenceMs.toFixed(1)}ms | FPS:{" "}
                     {telemetryDisplay.renderFps} | Conf:{" "}
                     {(telemetryDisplay.confidence * 100).toFixed(0)}% |{" "}
-                    {telemetryDisplay.delegate ?? "..."}
+                    {telemetryDisplay.delegate ?? "..."} | Seg:{" "}
+                    {telemetryDisplay.segmentationActive ? "On" : "Off"}
                   </div>
                 )}
               </div>
@@ -471,6 +536,8 @@ export function VirtualFittingRoom({
                   <p className="text-[11px] text-red-600">{snapshotError}</p>
                 )}
               </div>
+            )}
+              </>
             )}
           </div>
 

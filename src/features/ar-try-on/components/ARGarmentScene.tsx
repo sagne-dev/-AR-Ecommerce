@@ -14,6 +14,7 @@ import {
   loadGarmentModel,
   type LoadedGarmentRig,
 } from "@/features/ar-try-on/models/garmentLoader";
+import { createGarmentFabricTexture } from "@/features/ar-try-on/models/garmentTextures";
 import {
   INITIAL_GARMENT_TRANSFORM,
   type GarmentTransform,
@@ -54,6 +55,16 @@ function ArticulatedGarmentMesh({
   });
   const preallocatedEuler = useMemo(() => new Euler(0, 0, 0, "YXZ"), []);
   const fpsCounterRef = useRef({ frames: 0, lastSampleMs: 0 });
+  const fabricTexture = useMemo(
+    () => createGarmentFabricTexture(garmentColor, garmentStyle),
+    [garmentColor, garmentStyle],
+  );
+
+  useEffect(() => {
+    return () => {
+      fabricTexture?.dispose();
+    };
+  }, [fabricTexture]);
 
   useEffect(() => {
     filterRef.current = new OneEuroTransformFilter();
@@ -229,24 +240,24 @@ function ArticulatedGarmentMesh({
           <group>
             {/* Upper Chest */}
             <mesh position={[0, 0.16, 0]} renderOrder={1}>
-              <cylinderGeometry args={[0.42, 0.37, 0.52, 20]} />
+              <cylinderGeometry args={[0.42, 0.37, 0.52, 24]} />
               <meshStandardMaterial
-                color={garmentColor}
+                map={fabricTexture}
                 transparent
-                opacity={0.84}
-                roughness={0.68}
+                opacity={0.93}
+                roughness={0.72}
                 metalness={0.04}
               />
             </mesh>
 
             {/* Lower Torso / Waist */}
             <mesh position={[0, -0.24, 0]} renderOrder={1}>
-              <cylinderGeometry args={[0.37, 0.4, 0.44, 20]} />
+              <cylinderGeometry args={[0.37, 0.4, 0.44, 24]} />
               <meshStandardMaterial
-                color={garmentColor}
+                map={fabricTexture}
                 transparent
-                opacity={0.84}
-                roughness={0.68}
+                opacity={0.93}
+                roughness={0.72}
                 metalness={0.04}
               />
             </mesh>

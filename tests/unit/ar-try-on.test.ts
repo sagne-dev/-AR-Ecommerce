@@ -22,6 +22,7 @@ import { captureFittingSnapshot } from "@/features/ar-try-on/utils/snapshot";
 
 const mockClose = vi.fn();
 const mockDetectForVideo = vi.fn();
+const mockSegmentClose = vi.fn();
 
 vi.mock("@/features/ar-try-on/engine/createPoseLandmarker", () => ({
   createPoseLandmarker: vi.fn(async () => ({
@@ -33,10 +34,21 @@ vi.mock("@/features/ar-try-on/engine/createPoseLandmarker", () => ({
   })),
 }));
 
+vi.mock("@/features/ar-try-on/engine/createImageSegmenter", () => ({
+  createImageSegmenter: vi.fn(async () => ({
+    segmenter: {
+      segmentForVideo: vi.fn(() => ({ close: vi.fn() })),
+      close: mockSegmentClose,
+    },
+    delegate: "GPU" as const,
+  })),
+}));
+
 afterEach(() => {
   vi.restoreAllMocks();
   mockClose.mockClear();
   mockDetectForVideo.mockClear();
+  mockSegmentClose.mockClear();
 });
 
 describe("cameraErrors", () => {
@@ -287,5 +299,6 @@ describe("usePoseTracking lifecycle", () => {
 
     unmount();
     expect(mockClose).toHaveBeenCalledTimes(1);
+    expect(mockSegmentClose).toHaveBeenCalledTimes(1);
   });
 });
