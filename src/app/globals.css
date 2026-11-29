@@ -1,1 +1,44 @@
 @import "tailwindcss";
+
+:root {
+  /* Surface & Background Tokens (derived from reference images) */
+  --color-bg-primary: #ffffff;
+  --color-bg-subtle: #fafafa;
+  --color-bg-card: #f4f4f5;
+  --color-bg-warm: #f7f6f4;
+
+  /* Ink & Text Tokens */
+  --color-ink-primary: #18181b;
+  --color-ink-secondary: #52525b;
+  --color-ink-muted: #71717a;
+  --color-ink-subtle: #a1a1aa;
+
+  /* Border & Divider Tokens */
+  --color-border-light: #e4e4e7;
+  --color-border-strong: #18181b;
+
+  /* Accent & Editorial Tokens */
+  --color-accent-dark: #111111;
+  --color-accent-dark-hover: #27272a;
+  --color-accent-camel: #b87a4b;
+  --color-accent-sand: #d6c7b2;
+
+  /* Radii & Shadows */
+  --radius-card: 0.75rem;
+  --radius-gallery: 1rem;
+  --radius-pill: 9999px;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    color: var(--color-ink-primary);
+    background-color: var(--color-bg-primary);
+  }
+
+  body {
+    font-family: var(--font-sans), ui-sans-serif, system-ui, -apple-system, sans-serif;
+    color: var(--color-ink-primary);
+    background-color: var(--color-bg-primary);
+  }
+}
