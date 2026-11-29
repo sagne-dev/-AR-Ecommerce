@@ -39,18 +39,62 @@ export interface ViewportDimensions {
   height: number;
 }
 
+export interface ArmOccluderTransform {
+  position: [number, number, number];
+  rotationZ: number;
+  length: number;
+  radius: number;
+  visible: boolean;
+}
+
+export interface HeadOccluderTransform {
+  position: [number, number, number];
+  radius: number;
+  visible: boolean;
+}
+
 export interface GarmentTransform {
   position: [number, number, number];
   scale: [number, number, number];
-  rotationZ: number;
+  /** [pitchX, yawY, rollZ] in radians */
+  rotation: [number, number, number];
+  leftSleeveAngle: number;
+  rightSleeveAngle: number;
+  headOccluder: HeadOccluderTransform;
+  leftArmOccluder: ArmOccluderTransform;
+  rightArmOccluder: ArmOccluderTransform;
   visible: boolean;
   confidence: number;
+}
+
+export interface PoseTelemetry {
+  inferenceMs: number;
+  renderFps: number;
+  confidence: number;
+  delegate: "GPU" | "CPU" | null;
 }
 
 export const INITIAL_GARMENT_TRANSFORM: GarmentTransform = {
   position: [0, 0, 0],
   scale: [1, 1, 1],
-  rotationZ: 0,
+  rotation: [0, 0, 0],
+  leftSleeveAngle: 0.22,
+  rightSleeveAngle: -0.22,
+  headOccluder: { position: [0, 0, 0], radius: 0.2, visible: false },
+  leftArmOccluder: {
+    position: [0, 0, 0],
+    rotationZ: 0,
+    length: 0.5,
+    radius: 0.08,
+    visible: false,
+  },
+  rightArmOccluder: {
+    position: [0, 0, 0],
+    rotationZ: 0,
+    length: 0.5,
+    radius: 0.08,
+    visible: false,
+  },
   visible: false,
   confidence: 0,
 };

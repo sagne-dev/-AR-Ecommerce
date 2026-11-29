@@ -51,13 +51,16 @@ test.describe("Storefront navigation and catalog", () => {
     ).toBeVisible();
   });
 
-  test("Virtual Try-On page supports garment switching and handles missing camera gracefully", async ({
+  test("Virtual Try-On page supports garment switching, telemetry HUD, and handles missing camera gracefully", async ({
     page,
   }) => {
     await page.goto("/try-on");
     await expect(
       page.getByRole("button", { name: "Start Camera" }),
     ).toBeVisible();
+
+    await page.getByRole("button", { name: "Show Telemetry" }).click();
+    await expect(page.getByTestId("ar-telemetry-hud")).toBeVisible();
 
     await page.getByRole("tab", { name: "Jackets" }).click();
     await page.getByRole("button", { name: "Next garment" }).click();

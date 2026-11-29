@@ -3,10 +3,18 @@
 import dynamic from "next/dynamic";
 import Image from "next/image";
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useCamera } from "@/features/ar-try-on/hooks/useCamera";
 import { usePoseTracking } from "@/features/ar-try-on/hooks/usePoseTracking";
-import type { PoseTrackingStatus } from "@/features/ar-try-on/types/ar";
+import { getGarmentCalibration } from "@/features/ar-try-on/models/garmentCalibration";
+import type {
+  PoseTelemetry,
+  PoseTrackingStatus,
+} from "@/features/ar-try-on/types/ar";
+import {
+  captureFittingSnapshot,
+  triggerSnapshotDownload,
+} from "@/features/ar-try-on/utils/snapshot";
 import { MOCK_PRODUCTS } from "@/features/products/data/mock-products";
 import type { ProductCategorySlug } from "@/features/products/types";
 import { formatPrice } from "@/lib/format";
@@ -28,6 +36,13 @@ const CATEGORY_TABS: Array<{ label: string; value: ProductCategorySlug | "all" }
   { label: "Blazers", value: "blazers" },
 ];
 
+const SIZE_PRESETS: Array<{ label: "S" | "M" | "L" | "XL"; scale: number }> = [
+  { label: "S", scale: 0.9 },
+  { label: "M", scale: 1.0 },
+  { label: "L", scale: 1.1 },
+  { label: "XL", scale: 1.2 },
+];
+
 interface VirtualFittingRoomProps {
   initialProductSlug?: string;
 }
@@ -39,7 +54,7 @@ function getTrackingLabel(status: PoseTrackingStatus): string {
     case "ready":
       return "Pose model ready";
     case "tracking":
-      return "Pose tracking active";
+      return "Articulated tracking active";
     case "no_pose":
       return "Step into frame";
     case "error":
@@ -60,27 +75,32 @@ export function VirtualFittingRoom({
   const [selectedSlug, setSelectedSlug] = useState<string>(
     MOCK_PRODUCTS[initialIndex]?.slug ?? MOCK_PRODUCTS[0]!.slug,
   );
+  const [selectedColorIndex, setSelectedColorIndex] = useState(0);
   const [activeCategory, setActiveCategory] = useState<
     ProductCategorySlug | "all"
   >("all");
   const [garmentScale, setGarmentScale] = useState(1);
+  const [showTelemetry, setShowTelemetry] = useState(false);
+  const [telemetryDisplay, setTelemetryDisplay] = useState<PoseTelemetry>({
+    inferenceMs: 0,
+    renderFps: 0,
+    confidence: 0,
+    delegate: null,
+  });
+  const [snapshotUrl, setSnapshotUrl] = useState<string | null>(null);
+  const [snapshotError, setSnapshotError] = useState<string | null>(null);
 
-  const { videoRef, status: cameraStatus, error: cameraError, startCamera, stopCamera } =
-    useCamera();
+  const webglCanvasRef = useRef<HTMLCanvasElement | null>(null);
+
+  const {
+    videoRef,
+    status: cameraStatus,
+    error: cameraError,
+    startCamera,
+    stopCamera,
+  } = useCamera();
 
   const isCameraActive = cameraStatus === "active";
-
-  const { trackingStatus, trackingError, transformRef } = usePoseTracking({
-    videoRef,
-    isActive: isCameraActive,
-    userScale: garmentScale,
-    mirrored: true,
-  });
-
-  const filteredProducts = useMemo(() => {
-    if (activeCategory === "all") return MOCK_PRODUCTS;
-    return MOCK_PRODUCTS.filter((p) => p.category === activeCategory);
-  }, [activeCategory]);
 
   const selectedProduct = useMemo(
     () =>
@@ -88,9 +108,43 @@ export function VirtualFittingRoom({
     [selectedSlug],
   );
 
+  const calibration = useMemo(
+    () =>
+      getGarmentCalibration(selectedProduct.slug, selectedProduct.category),
+    [selectedProduct.slug, selectedProduct.category],
+  );
+
+  const { trackingStatus, trackingError, transformRef, telemetryRef } =
+    usePoseTracking({
+      videoRef,
+      isActive: isCameraActive,
+      userScale: garmentScale,
+      mirrored: true,
+      calibration,
+    });
+
+  // Poll telemetry at 4Hz only when HUD is toggled on
+  useEffect(() => {
+    if (!showTelemetry || !isCameraActive) return;
+    const intervalId = window.setInterval(() => {
+      setTelemetryDisplay({ ...telemetryRef.current });
+    }, 250);
+    return () => window.clearInterval(intervalId);
+  }, [showTelemetry, isCameraActive, telemetryRef]);
+
+  const filteredProducts = useMemo(() => {
+    if (activeCategory === "all") return MOCK_PRODUCTS;
+    return MOCK_PRODUCTS.filter((p) => p.category === activeCategory);
+  }, [activeCategory]);
+
   const currentListIndex = filteredProducts.findIndex(
     (p) => p.slug === selectedProduct.slug,
   );
+
+  function selectProduct(slug: string) {
+    setSelectedSlug(slug);
+    setSelectedColorIndex(0);
+  }
 
   function handlePrevGarment() {
     if (filteredProducts.length === 0) return;
@@ -98,7 +152,7 @@ export function VirtualFittingRoom({
       currentListIndex <= 0
         ? filteredProducts.length - 1
         : currentListIndex - 1;
-    setSelectedSlug(filteredProducts[prevIdx]!.slug);
+    selectProduct(filteredProducts[prevIdx]!.slug);
   }
 
   function handleNextGarment() {
@@ -107,15 +161,40 @@ export function VirtualFittingRoom({
       currentListIndex === -1 || currentListIndex >= filteredProducts.length - 1
         ? 0
         : currentListIndex + 1;
-    setSelectedSlug(filteredProducts[nextIdx]!.slug);
+    selectProduct(filteredProducts[nextIdx]!.slug);
   }
 
-  const primaryGarmentColor = selectedProduct.colors[0]?.hex ?? "#C8B8A2";
+  function handleTakePhoto() {
+    setSnapshotError(null);
+    const video = videoRef.current;
+    const canvas = webglCanvasRef.current;
+    if (!video || !canvas) {
+      setSnapshotError("Camera and 3D overlay must be active to take a photo.");
+      return;
+    }
+
+    try {
+      const dataUrl = captureFittingSnapshot(video, canvas, true);
+      setSnapshotUrl(dataUrl);
+      triggerSnapshotDownload(
+        dataUrl,
+        `virtualfit-${selectedProduct.slug}.png`,
+      );
+    } catch (err) {
+      setSnapshotError(
+        err instanceof Error ? err.message : "Failed to capture snapshot.",
+      );
+    }
+  }
+
+  const activeColor =
+    selectedProduct.colors[selectedColorIndex] ?? selectedProduct.colors[0];
+  const primaryGarmentColor = activeColor?.hex ?? "#C8B8A2";
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-10 lg:py-10">
       {/* Page Title */}
-      <div className="mb-6 flex flex-col justify-between gap-2 border-b border-zinc-200 pb-5 sm:flex-row sm:items-end">
+      <div className="mb-6 flex flex-col justify-between gap-3 border-b border-zinc-200 pb-5 sm:flex-row sm:items-end">
         <div>
           <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-zinc-500">
             Interactive Studio
@@ -124,9 +203,19 @@ export function VirtualFittingRoom({
             Virtual Fitting Room
           </h1>
         </div>
-        <p className="text-xs text-zinc-500">
-          Local browser pose detection &bull; Temporary 3D placeholder overlay
-        </p>
+        <div className="flex flex-wrap items-center gap-3">
+          <button
+            type="button"
+            onClick={() => setShowTelemetry((prev) => !prev)}
+            aria-pressed={showTelemetry}
+            className="rounded-full border border-zinc-200 bg-white px-3.5 py-1.5 text-[11px] font-medium text-zinc-700 transition-colors hover:border-zinc-900 hover:text-zinc-900"
+          >
+            {showTelemetry ? "Hide Telemetry" : "Show Telemetry"}
+          </button>
+          <p className="text-xs text-zinc-500">
+            Local browser pose detection &bull; Articulated 3D preview
+          </p>
+        </div>
       </div>
 
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:gap-10">
@@ -147,11 +236,15 @@ export function VirtualFittingRoom({
               }`}
             />
 
-            {/* Three.js / React Three Fiber Overlay */}
+            {/* Three.js / React Three Fiber Articulated Overlay */}
             {isCameraActive && (
               <ARGarmentScene
                 transformRef={transformRef}
+                telemetryRef={telemetryRef}
+                canvasRef={webglCanvasRef}
                 garmentColor={primaryGarmentColor}
+                garmentStyle={calibration.garmentStyle}
+                modelUrl={calibration.modelUrl}
               />
             )}
 
@@ -198,8 +291,8 @@ export function VirtualFittingRoom({
                 </button>
 
                 <p className="mt-4 max-w-sm text-[11px] text-zinc-400">
-                  Preview uses a temporary 3D placeholder silhouette for pose
-                  alignment, not a physical fit or cloth simulation.
+                  Uses an articulated 3D garment preview driven by local pose
+                  landmarks (not physical cloth simulation or tailoring measurements).
                 </p>
               </div>
             )}
@@ -242,25 +335,51 @@ export function VirtualFittingRoom({
                 </div>
               )}
 
-            {/* Active Top Status Badges */}
+            {/* Active Top Status Badges & Optional Telemetry HUD */}
             {isCameraActive && (
-              <div className="pointer-events-none absolute inset-x-4 top-4 flex items-center justify-between gap-2">
-                <span className="inline-flex items-center gap-2 rounded-full bg-white/90 px-3 py-1.5 text-[11px] font-medium text-zinc-900 shadow-xs backdrop-blur-sm">
-                  <span
-                    className={`h-2 w-2 rounded-full ${
-                      trackingStatus === "tracking"
-                        ? "bg-emerald-500"
-                        : trackingStatus === "error"
-                          ? "bg-red-500"
-                          : "bg-amber-500"
-                    }`}
-                  />
-                  {getTrackingLabel(trackingStatus)}
-                </span>
+              <div className="pointer-events-none absolute inset-x-4 top-4 flex flex-col gap-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-2 rounded-full bg-white/90 px-3 py-1.5 text-[11px] font-medium text-zinc-900 shadow-xs backdrop-blur-sm">
+                    <span
+                      className={`h-2 w-2 rounded-full ${
+                        trackingStatus === "tracking"
+                          ? "bg-emerald-500"
+                          : trackingStatus === "error"
+                            ? "bg-red-500"
+                            : "bg-amber-500"
+                      }`}
+                    />
+                    {getTrackingLabel(trackingStatus)}
+                  </span>
 
-                <span className="rounded-full bg-zinc-900/85 px-3 py-1.5 text-[11px] font-medium text-white backdrop-blur-sm">
-                  Placeholder 3D Overlay
-                </span>
+                  <span className="rounded-full bg-zinc-900/85 px-3 py-1.5 text-[11px] font-medium text-white backdrop-blur-sm">
+                    {calibration.modelUrl
+                      ? "3D GLB Garment"
+                      : "Articulated 3D Preview"}
+                  </span>
+                </div>
+
+                {showTelemetry && (
+                  <div
+                    data-testid="ar-telemetry-hud"
+                    className="self-start rounded-xl bg-zinc-950/80 px-3 py-2 font-mono text-[11px] text-zinc-100 backdrop-blur-sm"
+                  >
+                    Inference: {telemetryDisplay.inferenceMs.toFixed(1)}ms | FPS:{" "}
+                    {telemetryDisplay.renderFps} | Conf:{" "}
+                    {(telemetryDisplay.confidence * 100).toFixed(0)}% |{" "}
+                    {telemetryDisplay.delegate ?? "..."}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Telemetry Preview Note when Camera is Idle */}
+            {!isCameraActive && showTelemetry && (
+              <div
+                data-testid="ar-telemetry-hud"
+                className="pointer-events-none absolute left-4 top-4 rounded-xl bg-zinc-950/80 px-3 py-2 font-mono text-[11px] text-zinc-100"
+              >
+                Telemetry ready &bull; Start camera to measure live FPS &amp; inference
               </div>
             )}
 
@@ -268,7 +387,7 @@ export function VirtualFittingRoom({
             {isCameraActive && trackingError && (
               <div
                 role="alert"
-                className="absolute inset-x-4 top-14 rounded-xl border border-red-200 bg-red-50/95 px-4 py-2.5 text-xs text-red-800"
+                className="absolute inset-x-4 top-16 rounded-xl border border-red-200 bg-red-50/95 px-4 py-2.5 text-xs text-red-800"
               >
                 Pose tracking error: {trackingError}
               </div>
@@ -276,13 +395,56 @@ export function VirtualFittingRoom({
 
             {/* Active Bottom Controls */}
             {isCameraActive && (
-              <div className="absolute inset-x-4 bottom-4 flex flex-col gap-3 rounded-2xl border border-zinc-200 bg-white/95 p-3.5 shadow-sm backdrop-blur-sm sm:flex-row sm:items-center sm:justify-between">
-                <div className="flex flex-1 items-center gap-3">
+              <div className="absolute inset-x-4 bottom-4 flex flex-col gap-3 rounded-2xl border border-zinc-200 bg-white/95 p-3.5 shadow-sm backdrop-blur-sm">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  {/* Visual Size Presets */}
+                  <div className="flex items-center gap-1.5" role="group" aria-label="Visual fit size presets">
+                    <span className="mr-1 text-[11px] font-medium text-zinc-600">
+                      Fit:
+                    </span>
+                    {SIZE_PRESETS.map((preset) => {
+                      const active = Math.abs(garmentScale - preset.scale) < 0.02;
+                      return (
+                        <button
+                          key={preset.label}
+                          type="button"
+                          onClick={() => setGarmentScale(preset.scale)}
+                          className={`rounded-full px-2.5 py-0.5 text-[11px] font-medium transition-colors ${
+                            active
+                              ? "bg-zinc-900 text-white"
+                              : "border border-zinc-200 bg-white text-zinc-700 hover:border-zinc-900"
+                          }`}
+                        >
+                          {preset.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={handleTakePhoto}
+                      className="rounded-full border border-zinc-900 bg-white px-4 py-1.5 text-xs font-medium text-zinc-900 transition-colors hover:bg-zinc-100"
+                    >
+                      Take Photo
+                    </button>
+                    <button
+                      type="button"
+                      onClick={stopCamera}
+                      className="rounded-full bg-zinc-900 px-4 py-1.5 text-xs font-medium text-white transition-colors hover:bg-zinc-700"
+                    >
+                      Stop Camera
+                    </button>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-3">
                   <label
                     htmlFor="garment-scale"
                     className="whitespace-nowrap text-[11px] font-medium text-zinc-700"
                   >
-                    Overlay Scale ({garmentScale.toFixed(2)}x)
+                    Scale ({garmentScale.toFixed(2)}x)
                   </label>
                   <input
                     id="garment-scale"
@@ -305,16 +467,41 @@ export function VirtualFittingRoom({
                   </button>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={stopCamera}
-                  className="rounded-full bg-zinc-900 px-5 py-2 text-xs font-medium text-white transition-colors hover:bg-zinc-700"
-                >
-                  Stop Camera
-                </button>
+                {snapshotError && (
+                  <p className="text-[11px] text-red-600">{snapshotError}</p>
+                )}
               </div>
             )}
           </div>
+
+          {/* Local Snapshot Preview Strip */}
+          {snapshotUrl && (
+            <div className="mt-4 flex items-center justify-between gap-4 rounded-2xl border border-zinc-200 bg-zinc-50 p-3">
+              <div className="flex items-center gap-3">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={snapshotUrl}
+                  alt="Captured Virtual Try-On snapshot"
+                  className="h-14 w-11 rounded-lg border border-zinc-200 object-cover"
+                />
+                <div>
+                  <p className="text-xs font-medium text-zinc-900">
+                    Snapshot Captured Locally
+                  </p>
+                  <p className="text-[11px] text-zinc-500">
+                    Not uploaded or stored on any server.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSnapshotUrl(null)}
+                className="text-xs font-medium text-zinc-600 underline underline-offset-4 hover:text-zinc-900"
+              >
+                Dismiss
+              </button>
+            </div>
+          )}
         </section>
 
         {/* Right Product Selection Panel */}
@@ -369,12 +556,31 @@ export function VirtualFittingRoom({
                 <p className="mt-0.5 text-sm font-semibold text-zinc-900">
                   {formatPrice(selectedProduct.price, selectedProduct.currency)}
                 </p>
-                <Link
-                  href={`/products/${selectedProduct.slug}`}
-                  className="mt-2 inline-block text-xs font-medium text-zinc-700 underline underline-offset-4 hover:text-zinc-900"
-                >
-                  View Product Details
-                </Link>
+
+                {/* Live 3D Garment Color Swatches */}
+                <div className="mt-2 flex items-center gap-2">
+                  {selectedProduct.colors.map((color, idx) => (
+                    <button
+                      key={color.name}
+                      type="button"
+                      onClick={() => setSelectedColorIndex(idx)}
+                      aria-label={`Preview ${color.name}`}
+                      title={color.name}
+                      className={`h-4 w-4 rounded-full border transition-transform ${
+                        idx === selectedColorIndex
+                          ? "scale-110 border-zinc-900 ring-2 ring-zinc-900 ring-offset-1"
+                          : "border-zinc-300"
+                      }`}
+                      style={{ backgroundColor: color.hex }}
+                    />
+                  ))}
+                  <Link
+                    href={`/products/${selectedProduct.slug}`}
+                    className="ml-2 text-xs font-medium text-zinc-700 underline underline-offset-4 hover:text-zinc-900"
+                  >
+                    Details
+                  </Link>
+                </div>
               </div>
             </div>
           </div>
@@ -423,7 +629,7 @@ export function VirtualFittingRoom({
                     <button
                       key={product.id}
                       type="button"
-                      onClick={() => setSelectedSlug(product.slug)}
+                      onClick={() => selectProduct(product.slug)}
                       aria-pressed={isSelected}
                       className={`flex items-center gap-3 rounded-xl border p-2 text-left transition-all ${
                         isSelected

@@ -2,9 +2,14 @@ import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { landmarkToWorld } from "@/features/ar-try-on/calculations/coordinateMapping";
 import { calculateGarmentTransform } from "@/features/ar-try-on/calculations/garmentTransforms";
+import {
+  OneEuroFilter,
+  OneEuroTransformFilter,
+} from "@/features/ar-try-on/calculations/oneEuroFilter";
 import { smoothGarmentTransform } from "@/features/ar-try-on/calculations/smoothing";
 import { useCamera } from "@/features/ar-try-on/hooks/useCamera";
 import { usePoseTracking } from "@/features/ar-try-on/hooks/usePoseTracking";
+import { getGarmentCalibration } from "@/features/ar-try-on/models/garmentCalibration";
 import {
   INITIAL_GARMENT_TRANSFORM,
   type NormalizedLandmark,
@@ -13,14 +18,18 @@ import {
   getUnsupportedCameraError,
   mapCameraError,
 } from "@/features/ar-try-on/utils/cameraErrors";
+import { captureFittingSnapshot } from "@/features/ar-try-on/utils/snapshot";
 
 const mockClose = vi.fn();
 const mockDetectForVideo = vi.fn();
 
 vi.mock("@/features/ar-try-on/engine/createPoseLandmarker", () => ({
   createPoseLandmarker: vi.fn(async () => ({
-    detectForVideo: mockDetectForVideo,
-    close: mockClose,
+    landmarker: {
+      detectForVideo: mockDetectForVideo,
+      close: mockClose,
+    },
+    delegate: "GPU" as const,
   })),
 }));
 
@@ -50,7 +59,49 @@ describe("cameraErrors", () => {
   });
 });
 
-describe("coordinateMapping and garmentTransforms", () => {
+describe("OneEuroFilter and OneEuroTransformFilter", () => {
+  it("smooths jittery inputs and tracks rapid jumps", () => {
+    const filter = new OneEuroFilter(1.0, 0.05);
+    const s1 = filter.filter(0, 0);
+    const s2 = filter.filter(0.02, 0.016);
+    expect(s1).toBe(0);
+    expect(s2).toBeGreaterThan(0);
+    expect(s2).toBeLessThan(0.02);
+
+    const rapid = filter.filter(1.0, 0.032);
+    expect(rapid).toBeGreaterThan(0.02);
+  });
+
+  it("filters GarmentTransform in-place and resets when invisible", () => {
+    const tfFilter = new OneEuroTransformFilter();
+    const out = {
+      ...INITIAL_GARMENT_TRANSFORM,
+      position: [0, 0, 0] as [number, number, number],
+      scale: [1, 1, 1] as [number, number, number],
+      rotation: [0, 0, 0] as [number, number, number],
+    };
+
+    const target = {
+      ...INITIAL_GARMENT_TRANSFORM,
+      position: [0.5, 0.2, 0] as [number, number, number],
+      scale: [1.2, 1.5, 0.6] as [number, number, number],
+      rotation: [0.05, 0.25, -0.04] as [number, number, number],
+      leftSleeveAngle: 0.45,
+      rightSleeveAngle: -0.35,
+      visible: true,
+      confidence: 0.92,
+    };
+
+    tfFilter.filterInPlace(target, out, 0.1);
+    expect(out.visible).toBe(true);
+    expect(out.rotation[1]).toBeCloseTo(0.25);
+
+    tfFilter.filterInPlace({ ...INITIAL_GARMENT_TRANSFORM }, out, 0.12);
+    expect(out.visible).toBe(false);
+  });
+});
+
+describe("coordinateMapping, 3D orientation, sleeve angles, and occluders", () => {
   it("maps center normalized coordinates to world origin", () => {
     const [x, y, z] = landmarkToWorld(0.5, 0.5, { width: 800, height: 600 }, true);
     expect(x).toBeCloseTo(0);
@@ -77,34 +128,54 @@ describe("coordinateMapping and garmentTransforms", () => {
     ).toBe(false);
   });
 
-  it("calculates visible transform and respects userScale", () => {
+  it("calculates 3D yaw/pitch, sleeve angles, and arm/head depth occluders", () => {
     const landmarks: NormalizedLandmark[] = [];
+    landmarks[0] = { x: 0.5, y: 0.18, z: -0.1, visibility: 0.95 };
     landmarks[11] = { x: 0.6, y: 0.3, z: 0, visibility: 0.95 };
     landmarks[12] = { x: 0.4, y: 0.3, z: 0, visibility: 0.95 };
+    landmarks[13] = { x: 0.72, y: 0.45, z: -0.15, visibility: 0.9 };
+    landmarks[14] = { x: 0.28, y: 0.45, z: 0.05, visibility: 0.9 };
+    landmarks[15] = { x: 0.65, y: 0.55, z: -0.2, visibility: 0.9 };
     landmarks[23] = { x: 0.58, y: 0.65, z: 0, visibility: 0.9 };
     landmarks[24] = { x: 0.42, y: 0.65, z: 0, visibility: 0.9 };
 
-    const base = calculateGarmentTransform({
+    const worldLandmarks: NormalizedLandmark[] = [];
+    worldLandmarks[11] = { x: 0.18, y: -0.2, z: 0.08 };
+    worldLandmarks[12] = { x: -0.18, y: -0.2, z: -0.08 };
+    worldLandmarks[13] = { x: 0.28, y: 0.05, z: -0.12 };
+    worldLandmarks[14] = { x: -0.28, y: 0.05, z: 0.05 };
+    worldLandmarks[23] = { x: 0.14, y: 0.3, z: 0 };
+    worldLandmarks[24] = { x: -0.14, y: 0.3, z: 0 };
+
+    const calibration = getGarmentCalibration("solene-blazer", "blazers");
+    const result = calculateGarmentTransform({
       landmarks,
+      worldLandmarks,
       viewport: { width: 800, height: 1000 },
       userScale: 1,
-    });
-    const scaled = calculateGarmentTransform({
-      landmarks,
-      viewport: { width: 800, height: 1000 },
-      userScale: 1.2,
+      calibration,
     });
 
-    expect(base.visible).toBe(true);
-    expect(scaled.scale[0]).toBeCloseTo(base.scale[0] * 1.2);
+    expect(result.visible).toBe(true);
+    expect(Math.abs(result.rotation[1])).toBeGreaterThan(0.1); // Yaw detected
+    expect(result.headOccluder.visible).toBe(true);
+    expect(result.leftArmOccluder.visible).toBe(true); // Left arm forward
+    expect(result.rightArmOccluder.visible).toBe(false); // Right arm back
+    expect(result.leftSleeveAngle).not.toBe(0);
   });
 
   it("smooths transforms and hides when target becomes invisible", () => {
-    const current = { ...INITIAL_GARMENT_TRANSFORM };
+    const current = {
+      ...INITIAL_GARMENT_TRANSFORM,
+      position: [0, 0, 0] as [number, number, number],
+      scale: [1, 1, 1] as [number, number, number],
+      rotation: [0, 0, 0] as [number, number, number],
+    };
     const target = {
+      ...INITIAL_GARMENT_TRANSFORM,
       position: [1, 2, 0] as [number, number, number],
       scale: [2, 3, 1] as [number, number, number],
-      rotationZ: 0.1,
+      rotation: [0, 0, 0.1] as [number, number, number],
       visible: true,
       confidence: 0.9,
     };
@@ -115,6 +186,33 @@ describe("coordinateMapping and garmentTransforms", () => {
 
     smoothGarmentTransform(current, { ...INITIAL_GARMENT_TRANSFORM }, 0.5);
     expect(current.visible).toBe(false);
+  });
+});
+
+describe("snapshot compositing", () => {
+  it("composites mirrored video and WebGL canvas to PNG data URL", () => {
+    const drawImage = vi.fn();
+    const save = vi.fn();
+    const restore = vi.fn();
+    const translate = vi.fn();
+    const scale = vi.fn();
+
+    const fakeCanvas = {
+      width: 0,
+      height: 0,
+      getContext: () => ({ drawImage, save, restore, translate, scale }),
+      toDataURL: () => "data:image/png;base64,MOCK",
+    } as unknown as HTMLCanvasElement;
+
+    vi.spyOn(document, "createElement").mockReturnValueOnce(fakeCanvas);
+
+    const fakeVideo = { videoWidth: 640, videoHeight: 480 } as HTMLVideoElement;
+    const fakeWebgl = { width: 640, height: 480 } as HTMLCanvasElement;
+
+    const url = captureFittingSnapshot(fakeVideo, fakeWebgl, true);
+    expect(url).toBe("data:image/png;base64,MOCK");
+    expect(drawImage).toHaveBeenCalledTimes(2);
+    expect(scale).toHaveBeenCalledWith(-1, 1);
   });
 });
 

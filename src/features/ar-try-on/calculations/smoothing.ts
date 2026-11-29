@@ -26,7 +26,14 @@ export function smoothGarmentTransform(
     current.scale[0] = target.scale[0];
     current.scale[1] = target.scale[1];
     current.scale[2] = target.scale[2];
-    current.rotationZ = target.rotationZ;
+    current.rotation[0] = target.rotation[0];
+    current.rotation[1] = target.rotation[1];
+    current.rotation[2] = target.rotation[2];
+    current.leftSleeveAngle = target.leftSleeveAngle;
+    current.rightSleeveAngle = target.rightSleeveAngle;
+    current.headOccluder = target.headOccluder;
+    current.leftArmOccluder = target.leftArmOccluder;
+    current.rightArmOccluder = target.rightArmOccluder;
     current.visible = true;
     current.confidence = target.confidence;
     return current;
@@ -40,7 +47,24 @@ export function smoothGarmentTransform(
   current.scale[1] = lerp(current.scale[1], target.scale[1], alpha);
   current.scale[2] = lerp(current.scale[2], target.scale[2], alpha);
 
-  current.rotationZ = lerp(current.rotationZ, target.rotationZ, alpha);
+  current.rotation[0] = lerp(current.rotation[0], target.rotation[0], alpha);
+  current.rotation[1] = lerp(current.rotation[1], target.rotation[1], alpha);
+  current.rotation[2] = lerp(current.rotation[2], target.rotation[2], alpha);
+
+  current.leftSleeveAngle = lerp(
+    current.leftSleeveAngle,
+    target.leftSleeveAngle,
+    alpha,
+  );
+  current.rightSleeveAngle = lerp(
+    current.rightSleeveAngle,
+    target.rightSleeveAngle,
+    alpha,
+  );
+
+  current.headOccluder = target.headOccluder;
+  current.leftArmOccluder = target.leftArmOccluder;
+  current.rightArmOccluder = target.rightArmOccluder;
   current.visible = true;
   current.confidence = target.confidence;
 

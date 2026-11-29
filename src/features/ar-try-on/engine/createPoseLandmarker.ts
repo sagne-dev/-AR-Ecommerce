@@ -6,7 +6,12 @@ const MEDIAPIPE_WASM_URL =
 const POSE_LANDMARKER_MODEL_URL =
   "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task";
 
-export async function createPoseLandmarker(): Promise<PoseLandmarker> {
+export interface PoseLandmarkerInitResult {
+  landmarker: PoseLandmarker;
+  delegate: "GPU" | "CPU";
+}
+
+export async function createPoseLandmarker(): Promise<PoseLandmarkerInitResult> {
   assertBrowserEnvironment("MediaPipe Pose Landmarker");
 
   const { FilesetResolver, PoseLandmarker: PoseLandmarkerCtor } = await import(
@@ -15,15 +20,32 @@ export async function createPoseLandmarker(): Promise<PoseLandmarker> {
 
   const vision = await FilesetResolver.forVisionTasks(MEDIAPIPE_WASM_URL);
 
-  return PoseLandmarkerCtor.createFromOptions(vision, {
-    baseOptions: {
-      modelAssetPath: POSE_LANDMARKER_MODEL_URL,
-      delegate: "GPU",
-    },
-    runningMode: "VIDEO",
-    numPoses: 1,
-    minPoseDetectionConfidence: 0.5,
-    minPosePresenceConfidence: 0.5,
-    minTrackingConfidence: 0.5,
-  });
+  try {
+    const landmarker = await PoseLandmarkerCtor.createFromOptions(vision, {
+      baseOptions: {
+        modelAssetPath: POSE_LANDMARKER_MODEL_URL,
+        delegate: "GPU",
+      },
+      runningMode: "VIDEO",
+      numPoses: 1,
+      minPoseDetectionConfidence: 0.5,
+      minPosePresenceConfidence: 0.5,
+      minTrackingConfidence: 0.5,
+    });
+    return { landmarker, delegate: "GPU" };
+  } catch {
+    // Fallback to CPU delegate if WebGL/GPU delegate is unavailable
+    const landmarker = await PoseLandmarkerCtor.createFromOptions(vision, {
+      baseOptions: {
+        modelAssetPath: POSE_LANDMARKER_MODEL_URL,
+        delegate: "CPU",
+      },
+      runningMode: "VIDEO",
+      numPoses: 1,
+      minPoseDetectionConfidence: 0.5,
+      minPosePresenceConfidence: 0.5,
+      minTrackingConfidence: 0.5,
+    });
+    return { landmarker, delegate: "CPU" };
+  }
 }
