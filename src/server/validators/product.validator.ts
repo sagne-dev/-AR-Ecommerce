@@ -3,8 +3,14 @@ import { z } from "zod";
 export const productListQuerySchema = z.object({
   search: z.string().trim().max(100).optional(),
   category: z.string().trim().max(60).optional(),
-  page: z.coerce.number().int().min(1).default(1),
-  limit: z.coerce.number().int().min(1).max(48).default(12),
+  page: z.preprocess(
+    (val) => (val === undefined || val === "" ? 1 : val),
+    z.coerce.number().int().min(1),
+  ),
+  limit: z.preprocess(
+    (val) => (val === undefined || val === "" ? 12 : val),
+    z.coerce.number().int().min(1).max(48),
+  ),
   sort: z.enum(["relevance", "price_asc", "price_desc", "newest"]).default("relevance"),
 });
 

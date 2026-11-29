@@ -365,20 +365,8 @@ export function ARGarmentScene({
   garmentStyle = "blazer",
   modelUrl,
 }: ARGarmentSceneProps) {
-  const containerRef = useRef<HTMLDivElement | null>(null);
-
-  useEffect(() => {
-    const container = containerRef.current;
-    return () => {
-      if (container) {
-        container.innerHTML = "";
-      }
-    };
-  }, []);
-
   return (
     <div
-      ref={containerRef}
       className="pointer-events-none absolute inset-0"
       aria-hidden="true"
     >
