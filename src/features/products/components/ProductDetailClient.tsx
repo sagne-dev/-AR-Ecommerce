@@ -236,6 +236,16 @@ export function ProductDetailClient({ product }: ProductDetailClientProps) {
             </button>
           </div>
 
+          {/* Virtual Try-On Entry Point */}
+          <div className="mt-3">
+            <Link
+              href={`/try-on?product=${product.slug}`}
+              className="flex w-full items-center justify-center gap-2 rounded-full border border-zinc-900 bg-white px-6 py-3 text-xs font-medium text-zinc-900 transition-colors hover:bg-zinc-50 sm:text-sm"
+            >
+              Try It On
+            </Link>
+          </div>
+
           {/* Accordion Cards (matching product_detail.png) */}
           <div className="mt-6 space-y-3">
             {/* Offers Available */}

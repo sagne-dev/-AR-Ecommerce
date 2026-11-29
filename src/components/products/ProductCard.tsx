@@ -76,15 +76,24 @@ export function ProductCard({ product }: ProductCardProps) {
         {product.name}
       </Link>
 
-      <div className="mt-1 flex items-center gap-2 text-xs">
-        <span className="font-medium text-zinc-900">
-          {formatPrice(product.price, product.currency)}
-        </span>
-        {product.compareAtPrice !== undefined && (
-          <span className="text-zinc-400 line-through">
-            {formatPrice(product.compareAtPrice, product.currency)}
+      <div className="mt-1 flex items-center justify-between gap-2 text-xs">
+        <div className="flex items-center gap-2">
+          <span className="font-medium text-zinc-900">
+            {formatPrice(product.price, product.currency)}
           </span>
-        )}
+          {product.compareAtPrice !== undefined && (
+            <span className="text-zinc-400 line-through">
+              {formatPrice(product.compareAtPrice, product.currency)}
+            </span>
+          )}
+        </div>
+
+        <Link
+          href={`/try-on?product=${product.slug}`}
+          className="rounded-full border border-zinc-200 px-2.5 py-0.5 text-[11px] font-medium text-zinc-700 transition-colors hover:border-zinc-900 hover:text-zinc-900"
+        >
+          Try On
+        </Link>
       </div>
     </article>
   );
