@@ -1,0 +1,125 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum AssetType {
+  PRODUCT_IMAGE
+  GARMENT_MODEL
+  TEXTURE
+}
+
+enum OrderStatus {
+  PENDING
+  CONFIRMED
+  CANCELLED
+}
+
+model Category {
+  id          String    @id @default(uuid()) @db.Uuid
+  name        String
+  slug        String    @unique
+  description String?
+  products    Product[]
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+}
+
+model Product {
+  id          String           @id @default(uuid()) @db.Uuid
+  name        String
+  slug        String           @unique
+  description String
+  price       Decimal          @db.Decimal(10, 2)
+  categoryId  String           @db.Uuid
+  category    Category         @relation(fields: [categoryId], references: [id])
+  isActive    Boolean          @default(true)
+  variants    ProductVariant[]
+  assets      ProductAsset[]
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  @@index([categoryId])
+  @@index([isActive])
+}
+
+model ProductVariant {
+  id            String     @id @default(uuid()) @db.Uuid
+  productId     String     @db.Uuid
+  product       Product    @relation(fields: [productId], references: [id], onDelete: Cascade)
+  size          String?
+  color         String?
+  sku           String     @unique
+  stockQuantity Int        @default(0)
+  isActive      Boolean    @default(true)
+  cartItems     CartItem[]
+
+  @@index([productId])
+}
+
+model ProductAsset {
+  id        String    @id @default(uuid()) @db.Uuid
+  productId String    @db.Uuid
+  product   Product   @relation(fields: [productId], references: [id], onDelete: Cascade)
+  type      AssetType
+  url       String
+  isPrimary Boolean   @default(false)
+  metadata  Json?
+  createdAt DateTime  @default(now())
+
+  @@index([productId])
+}
+
+model Cart {
+  id        String     @id @default(uuid()) @db.Uuid
+  userId    String?    @db.Uuid
+  sessionId String?    @unique
+  items     CartItem[]
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+}
+
+model CartItem {
+  id               String         @id @default(uuid()) @db.Uuid
+  cartId           String         @db.Uuid
+  cart             Cart           @relation(fields: [cartId], references: [id], onDelete: Cascade)
+  productVariantId String         @db.Uuid
+  productVariant   ProductVariant @relation(fields: [productVariantId], references: [id])
+  quantity         Int
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+
+  @@unique([cartId, productVariantId])
+  @@index([cartId])
+}
+
+model Order {
+  id        String      @id @default(uuid()) @db.Uuid
+  userId    String?     @db.Uuid
+  status    OrderStatus @default(PENDING)
+  subtotal  Decimal     @db.Decimal(10, 2)
+  total     Decimal     @db.Decimal(10, 2)
+  currency  String      @default("USD")
+  items     OrderItem[]
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
+}
+
+model OrderItem {
+  id               String   @id @default(uuid()) @db.Uuid
+  orderId          String   @db.Uuid
+  order            Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  productId        String   @db.Uuid
+  productVariantId String?  @db.Uuid
+  productName      String
+  selectedSize     String?
+  selectedColor    String?
+  unitPrice        Decimal  @db.Decimal(10, 2)
+  quantity         Int
+
+  @@index([orderId])
+}
