@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { getProductBySlug } from "@/features/products/data/mock-products";
-import { getGeminiApiKey } from "@/lib/env";
+import { getGeminiApiKey, getGeminiKeyDiagnostics } from "@/lib/env";
 import { ApiError } from "@/server/errors/api-error";
 import { tryOnRequestSchema } from "@/server/validators/try-on.validator";
 
@@ -107,7 +107,9 @@ export async function generateGeminiTryOn(
   }
 
   const apiKey = getGeminiApiKey();
+  const keyDiag = getGeminiKeyDiagnostics(apiKey);
   if (!apiKey) {
+    console.warn("[try-on] GEMINI_API_KEY missing on server.", keyDiag);
     throw new ApiError(
       "INTERNAL_SERVER_ERROR",
       "Gemini Virtual Try-On is not configured on the server (missing GEMINI_API_KEY).",
@@ -198,6 +200,12 @@ export async function generateGeminiTryOn(
 
   if (!response.ok) {
     const providerMessage = payload?.error?.message?.trim();
+    console.warn("[try-on] Gemini API rejected request.", {
+      status: response.status,
+      keyFormat: keyDiag.format,
+      keyLength: keyDiag.length,
+      providerStatus: payload?.error?.status ?? null,
+    });
     throw new ApiError(
       response.status === 400 || response.status === 401 || response.status === 403
         ? "UNAUTHORIZED"

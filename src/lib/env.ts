@@ -32,6 +32,26 @@ export function getGeminiApiKey(): string | null {
     throw new Error("getGeminiApiKey() must never be called in the browser.");
   }
 
-  const key = process.env.GEMINI_API_KEY?.trim();
-  return key ? key : null;
+  const raw = process.env.GEMINI_API_KEY;
+  if (!raw) return null;
+
+  // Trim whitespace and strip accidental surrounding single/double quotes
+  const cleaned = raw.trim().replace(/^["']+|["']+$/g, "").trim();
+  return cleaned.length > 0 ? cleaned : null;
+}
+
+export function getGeminiKeyDiagnostics(apiKey: string | null): {
+  present: boolean;
+  length: number;
+  format: "aistudio_aiza" | "scoped_aq" | "other" | "missing";
+} {
+  if (!apiKey) {
+    return { present: false, length: 0, format: "missing" };
+  }
+  const format = apiKey.startsWith("AIza")
+    ? "aistudio_aiza"
+    : apiKey.startsWith("AQ.")
+      ? "scoped_aq"
+      : "other";
+  return { present: true, length: apiKey.length, format };
 }
