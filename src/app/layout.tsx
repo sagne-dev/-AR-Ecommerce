@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { Cormorant_Garamond, Plus_Jakarta_Sans } from "next/font/google";
 import { CartProvider } from "@/features/cart/context/CartContext";
 import { FavoritesProvider } from "@/features/favorites/context/FavoritesContext";
+import { FloatingTryOnWidget } from "@/features/virtual-try-on/components/FloatingTryOnWidget";
+import { VirtualTryOnProvider } from "@/features/virtual-try-on/context/VirtualTryOnContext";
 import "./globals.css";
 
 const plusJakarta = Plus_Jakarta_Sans({
@@ -37,7 +39,12 @@ export default function RootLayout({
     >
       <body className="min-h-screen bg-white text-zinc-900 antialiased selection:bg-zinc-900 selection:text-white">
         <FavoritesProvider>
-          <CartProvider>{children}</CartProvider>
+          <CartProvider>
+            <VirtualTryOnProvider>
+              {children}
+              <FloatingTryOnWidget />
+            </VirtualTryOnProvider>
+          </CartProvider>
         </FavoritesProvider>
       </body>
     </html>

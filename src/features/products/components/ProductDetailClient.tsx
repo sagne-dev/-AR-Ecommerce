@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { useCart } from "@/features/cart/context/CartContext";
 import { useFavorites } from "@/features/favorites/context/FavoritesContext";
 import type { Product } from "@/features/products/types";
+import { TryOnButton } from "@/features/virtual-try-on/components/TryOnButton";
 import { fetchProductBySlugApi } from "@/lib/api-client";
 import { formatPrice } from "@/lib/format";
 
@@ -282,16 +283,27 @@ export function ProductDetailClient({ product }: ProductDetailClientProps) {
             </button>
           </div>
 
-          {addedToCart && (
-            <div className="mt-3">
+          <div className="mt-3 flex flex-col gap-2 sm:flex-row">
+            <div className="flex-1">
+              <TryOnButton
+                product={{
+                  slug: liveProduct.slug,
+                  name: liveProduct.name,
+                  imageUrl: liveProduct.images[0] ?? "/images/solene-blazer.jpg",
+                  categoryLabel: liveProduct.categoryLabel,
+                }}
+                variant="pdp"
+              />
+            </div>
+            {addedToCart && (
               <Link
                 href="/cart"
-                className="flex w-full items-center justify-center rounded-full border border-zinc-900 bg-white px-6 py-3 text-xs font-medium text-zinc-900 transition-colors hover:bg-zinc-50 sm:text-sm"
+                className="flex items-center justify-center rounded-full border border-zinc-200 bg-zinc-50 px-6 py-3 text-xs font-medium text-zinc-900 transition-colors hover:border-zinc-900 sm:text-sm"
               >
                 View Bag
               </Link>
-            </div>
-          )}
+            )}
+          </div>
 
           {/* Accordion Cards (matching product_detail.png) */}
           <div className="mt-6 space-y-3">

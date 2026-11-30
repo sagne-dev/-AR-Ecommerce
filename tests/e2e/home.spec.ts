@@ -129,4 +129,84 @@ test.describe("Storefront navigation and catalog", () => {
       ),
     ).toBeVisible();
   });
+
+  test("floating Virtual Try-On widget persists across navigation and preserves original photo", async ({
+    page,
+  }) => {
+    const receivedCustomerPhotos: string[] = [];
+    const tinyPngBase64 =
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=";
+
+    await page.route("**/api/try-on", async (route) => {
+      const body = route.request().postDataJSON() as {
+        productSlug: string;
+        customerImageDataUrl: string;
+      };
+      receivedCustomerPhotos.push(body.customerImageDataUrl);
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          data: {
+            model: "gemini-3.1-flash-image",
+            productSlug: body.productSlug,
+            productName:
+              body.productSlug === "solene-blazer"
+                ? "Solene Blazer"
+                : "Cargo Jacket",
+            generatedImageDataUrl: `data:image/png;base64,${tinyPngBase64}`,
+            caption: null,
+          },
+        }),
+      });
+    });
+
+    await page.goto("/");
+    await page.getByTestId("floating-tryon-launcher").click();
+    await expect(page.getByTestId("floating-tryon-widget")).toBeVisible();
+
+    await page.getByLabel("Upload customer photo").setInputFiles({
+      name: "customer.png",
+      mimeType: "image/png",
+      buffer: Buffer.from(tinyPngBase64, "base64"),
+    });
+
+    await page.getByRole("button", { name: "Use This Photo" }).click();
+
+    // Navigate to /products and verify widget remains open with saved photo
+    await page.getByRole("link", { name: "Shop", exact: true }).click();
+    await expect(page).toHaveURL(/\/products/);
+    await expect(page.getByTestId("floating-tryon-widget")).toBeVisible();
+
+    // Trigger Try On for Solene Blazer
+    const blazerCard = page
+      .locator("article")
+      .filter({ hasText: "Solene Blazer" })
+      .first();
+    await blazerCard.getByRole("button", { name: "Try On" }).click();
+    await expect(
+      page.getByAltText("Virtual try-on preview wearing Solene Blazer"),
+    ).toBeVisible();
+
+    // Reset returns to original photo
+    await page.getByRole("button", { name: "Reset" }).click();
+    await expect(
+      page.getByAltText("Your original saved photo"),
+    ).toBeVisible();
+
+    // Navigate to Cargo Jacket PDP and trigger Try On again
+    await page.goto("/products/cargo-jacket");
+    await page.getByRole("button", { name: "Try On" }).click();
+    await expect(
+      page.getByAltText("Virtual try-on preview wearing Cargo Jacket"),
+    ).toBeVisible();
+
+    // Both API calls must have used the exact same original customer photo
+    expect(receivedCustomerPhotos).toHaveLength(2);
+    expect(receivedCustomerPhotos[0]).toBe(receivedCustomerPhotos[1]);
+
+    // Clear removes session data
+    await page.getByRole("button", { name: "Clear", exact: true }).click();
+    await expect(page.getByTestId("floating-tryon-launcher")).toBeVisible();
+  });
 });

@@ -1,0 +1,235 @@
+import { readFile } from "node:fs/promises";
+import path from "node:path";
+import { getProductBySlug } from "@/features/products/data/mock-products";
+import { getGeminiApiKey } from "@/lib/env";
+import { ApiError } from "@/server/errors/api-error";
+import { tryOnRequestSchema } from "@/server/validators/try-on.validator";
+
+export const GEMINI_TRYON_MODEL = "gemini-3.1-flash-image";
+const GEMINI_TIMEOUT_MS = 45_000;
+
+const VIRTUAL_TRYON_INSTRUCTION = [
+  "Use the first image as the customer's original photograph and the second image as the exact clothing product reference.",
+  "Generate a realistic virtual try-on image showing the same person wearing the clothing item from the product reference.",
+  "Preserve the customer's recognizable facial features, identity, hairstyle, skin tone, body proportions, pose, and overall appearance as closely as possible.",
+  "Transfer the selected garment while preserving its important visual characteristics, including its color, pattern, material appearance, design, neckline, sleeves, buttons, logos, and other distinctive details.",
+  "Make the clothing look naturally worn, with realistic fabric folds, lighting, shadows, and positioning.",
+  "Preserve the original background and camera perspective wherever possible.",
+  "Do not invent a different clothing design or substitute a different product.",
+  "The final result should look like a realistic photograph rather than an illustration or 3D rendering.",
+].join("\n\n");
+
+export interface TryOnResultData {
+  model: string;
+  productSlug: string;
+  productName: string;
+  generatedImageDataUrl: string;
+  caption: string | null;
+}
+
+function parseDataUrl(dataUrl: string): { mimeType: string; data: string } {
+  const match = /^data:(image\/(?:png|jpeg|jpg|webp));base64,([A-Za-z0-9+/=]+)$/.exec(
+    dataUrl,
+  );
+  if (!match?.[1] || !match[2]) {
+    throw new ApiError("VALIDATION_ERROR", "Invalid customer image format.", 400);
+  }
+  const normalizedMime = match[1] === "image/jpg" ? "image/jpeg" : match[1];
+  return { mimeType: normalizedMime, data: match[2] };
+}
+
+async function readTrustedProductImage(
+  imagePath: string,
+): Promise<{ mimeType: string; data: string }> {
+  // Only allow local paths under /images/ from trusted product records
+  if (!imagePath.startsWith("/images/") || imagePath.includes("..")) {
+    throw new ApiError(
+      "INTERNAL_SERVER_ERROR",
+      "Product reference image path is invalid.",
+      500,
+    );
+  }
+
+  const publicDir = path.resolve(process.cwd(), "public");
+  const resolvedPath = path.resolve(publicDir, imagePath.slice(1));
+  if (!resolvedPath.startsWith(publicDir)) {
+    throw new ApiError(
+      "INTERNAL_SERVER_ERROR",
+      "Product reference image path is outside public storage.",
+      500,
+    );
+  }
+
+  const bytes = await readFile(resolvedPath);
+  const ext = path.extname(resolvedPath).toLowerCase();
+  const mimeType =
+    ext === ".png"
+      ? "image/png"
+      : ext === ".webp"
+        ? "image/webp"
+        : "image/jpeg";
+
+  return {
+    mimeType,
+    data: bytes.toString("base64"),
+  };
+}
+
+interface GeminiCandidatePart {
+  text?: string;
+  inlineData?: {
+    mimeType?: string;
+    data?: string;
+  };
+}
+
+interface GeminiGenerateContentResponse {
+  candidates?: Array<{
+    content?: {
+      parts?: GeminiCandidatePart[];
+    };
+  }>;
+  error?: {
+    message?: string;
+    status?: string;
+  };
+}
+
+export async function generateGeminiTryOn(
+  rawBody: unknown,
+  fetchImpl: typeof fetch = fetch,
+): Promise<TryOnResultData> {
+  const input = tryOnRequestSchema.parse(rawBody);
+  const product = getProductBySlug(input.productSlug);
+
+  if (!product || !product.images[0]) {
+    throw new ApiError("NOT_FOUND", "Product not found.", 404);
+  }
+
+  const apiKey = getGeminiApiKey();
+  if (!apiKey) {
+    throw new ApiError(
+      "INTERNAL_SERVER_ERROR",
+      "Gemini Virtual Try-On is not configured on the server (missing GEMINI_API_KEY).",
+      503,
+    );
+  }
+
+  const customerImage = parseDataUrl(input.customerImageDataUrl);
+  const productImage = await readTrustedProductImage(product.images[0]);
+
+  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_TRYON_MODEL}:generateContent`;
+
+  let response: Response;
+  try {
+    response = await fetchImpl(endpoint, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-goog-api-key": apiKey,
+      },
+      body: JSON.stringify({
+        contents: [
+          {
+            parts: [
+              {
+                text: `${VIRTUAL_TRYON_INSTRUCTION}\n\nSelected Product: ${product.name} (${product.categoryLabel}).`,
+              },
+              {
+                inlineData: {
+                  mimeType: customerImage.mimeType,
+                  data: customerImage.data,
+                },
+              },
+              {
+                inlineData: {
+                  mimeType: productImage.mimeType,
+                  data: productImage.data,
+                },
+              },
+            ],
+          },
+        ],
+        generationConfig: {
+          responseModalities: ["TEXT", "IMAGE"],
+          imageConfig: {
+            aspectRatio: "3:4",
+          },
+        },
+      }),
+      signal: AbortSignal.timeout(GEMINI_TIMEOUT_MS),
+    });
+  } catch (err) {
+    if (err instanceof Error && err.name === "TimeoutError") {
+      throw new ApiError(
+        "INTERNAL_SERVER_ERROR",
+        "Gemini image generation timed out. Please try again.",
+        504,
+      );
+    }
+    throw new ApiError(
+      "INTERNAL_SERVER_ERROR",
+      "Unable to reach Gemini image generation service.",
+      502,
+    );
+  }
+
+  if (response.status === 429) {
+    const rateLimitPayload = (await response
+      .json()
+      .catch(() => null)) as GeminiGenerateContentResponse | null;
+    const providerHint = rateLimitPayload?.error?.message;
+    const isQuotaZero =
+      typeof providerHint === "string" &&
+      /quota|billing|limit:\s*0|exhausted/i.test(providerHint);
+
+    throw new ApiError(
+      "CONFLICT",
+      isQuotaZero
+        ? "Gemini API quota for gemini-3.1-flash-image is exhausted or requires billing enabled on your Google AI Studio project."
+        : "Virtual Try-On is temporarily rate-limited. Please wait a moment and retry.",
+      429,
+    );
+  }
+
+  const payload = (await response
+    .json()
+    .catch(() => null)) as GeminiGenerateContentResponse | null;
+
+  if (!response.ok) {
+    throw new ApiError(
+      "INTERNAL_SERVER_ERROR",
+      "Gemini could not generate a try-on image for this request.",
+      502,
+    );
+  }
+
+  const parts = payload?.candidates?.[0]?.content?.parts ?? [];
+  let generatedImageDataUrl: string | null = null;
+  const textParts: string[] = [];
+
+  for (const part of parts) {
+    if (part.text) {
+      textParts.push(part.text.trim());
+    }
+    if (part.inlineData?.data && part.inlineData?.mimeType && !generatedImageDataUrl) {
+      generatedImageDataUrl = `data:${part.inlineData.mimeType};base64,${part.inlineData.data}`;
+    }
+  }
+
+  if (!generatedImageDataUrl) {
+    throw new ApiError(
+      "INTERNAL_SERVER_ERROR",
+      "Gemini did not return a generated image. Please try again with a clear front-facing photo.",
+      502,
+    );
+  }
+
+  return {
+    model: GEMINI_TRYON_MODEL,
+    productSlug: product.slug,
+    productName: product.name,
+    generatedImageDataUrl,
+    caption: textParts.length > 0 ? textParts.join(" ") : null,
+  };
+}

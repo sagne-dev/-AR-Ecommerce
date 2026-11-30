@@ -26,3 +26,12 @@ export function getServerEnv(): ServerEnv {
     DATABASE_URL: process.env.DATABASE_URL,
   });
 }
+
+export function getGeminiApiKey(): string | null {
+  if (typeof window !== "undefined") {
+    throw new Error("getGeminiApiKey() must never be called in the browser.");
+  }
+
+  const key = process.env.GEMINI_API_KEY?.trim();
+  return key ? key : null;
+}

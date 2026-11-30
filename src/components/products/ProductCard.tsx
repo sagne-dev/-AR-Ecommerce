@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useFavorites } from "@/features/favorites/context/FavoritesContext";
 import type { Product } from "@/features/products/types";
+import { TryOnButton } from "@/features/virtual-try-on/components/TryOnButton";
 import { formatPrice } from "@/lib/format";
 
 interface ProductCardProps {
@@ -77,15 +78,27 @@ export function ProductCard({ product }: ProductCardProps) {
         {product.name}
       </Link>
 
-      <div className="mt-1 flex items-center gap-2 text-xs">
-        <span className="font-medium text-zinc-900">
-          {formatPrice(product.price, product.currency)}
-        </span>
-        {product.compareAtPrice !== undefined && (
-          <span className="text-zinc-400 line-through">
-            {formatPrice(product.compareAtPrice, product.currency)}
+      <div className="mt-1 flex items-center justify-between gap-2 text-xs">
+        <div className="flex items-center gap-2">
+          <span className="font-medium text-zinc-900">
+            {formatPrice(product.price, product.currency)}
           </span>
-        )}
+          {product.compareAtPrice !== undefined && (
+            <span className="text-zinc-400 line-through">
+              {formatPrice(product.compareAtPrice, product.currency)}
+            </span>
+          )}
+        </div>
+
+        <TryOnButton
+          product={{
+            slug: product.slug,
+            name: product.name,
+            imageUrl: primaryImage,
+            categoryLabel: product.categoryLabel,
+          }}
+          variant="card"
+        />
       </div>
     </article>
   );
