@@ -197,10 +197,17 @@ export async function generateGeminiTryOn(
     .catch(() => null)) as GeminiGenerateContentResponse | null;
 
   if (!response.ok) {
+    const providerMessage = payload?.error?.message?.trim();
     throw new ApiError(
-      "INTERNAL_SERVER_ERROR",
-      "Gemini could not generate a try-on image for this request.",
-      502,
+      response.status === 400 || response.status === 401 || response.status === 403
+        ? "UNAUTHORIZED"
+        : "INTERNAL_SERVER_ERROR",
+      providerMessage
+        ? `Gemini API (${response.status}): ${providerMessage}`
+        : "Gemini could not generate a try-on image for this request.",
+      response.status === 400 || response.status === 401 || response.status === 403
+        ? response.status
+        : 502,
     );
   }
 
