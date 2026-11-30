@@ -72,12 +72,6 @@ export function CartPageClient() {
             >
               Browse Collection
             </Link>
-            <Link
-              href="/try-on"
-              className="rounded-full border border-zinc-900 bg-white px-7 py-3 text-xs font-medium uppercase tracking-[0.14em] text-zinc-900 transition-colors hover:bg-zinc-50"
-            >
-              Virtual Try-On
-            </Link>
           </div>
         </div>
       ) : (

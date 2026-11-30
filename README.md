@@ -19,17 +19,8 @@ The application combines a modern shopping experience with browser-based compute
 - Product availability and pricing.
 - Checkout interface.
 
-### AR Virtual Try-On
-- Live camera access with user permission.
-- Real-time body pose detection using MediaPipe.
-- Detection of relevant body landmarks.
-- 3D garment rendering.
-- Garment positioning and scaling based on detected landmarks.
-- Product switching inside the fitting room.
-- Visual size adjustment.
-- Camera start and stop controls.
-- Snapshot capture.
-- Graceful fallback when camera access is unavailable.
+### Virtual Try-On
+- Planned for replacement with a Gemini image-based Virtual Try-On widget.
 
 ## Technology Stack
 
@@ -39,10 +30,6 @@ The application combines a modern shopping experience with browser-based compute
 | UI | React |
 | Language | TypeScript |
 | Styling | Tailwind CSS |
-| 3D Rendering | Three.js |
-| React 3D | React Three Fiber |
-| 3D Utilities | Drei |
-| Pose Tracking | MediaPipe Tasks Vision |
 | Database | PostgreSQL |
 | ORM | Prisma |
 | Validation | Zod |

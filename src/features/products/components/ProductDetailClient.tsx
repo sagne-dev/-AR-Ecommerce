@@ -282,23 +282,16 @@ export function ProductDetailClient({ product }: ProductDetailClientProps) {
             </button>
           </div>
 
-          {/* Virtual Try-On & View Bag Entry Points */}
-          <div className="mt-3 flex flex-col gap-2 sm:flex-row">
-            <Link
-              href={`/try-on?product=${product.slug}`}
-              className="flex flex-1 items-center justify-center gap-2 rounded-full border border-zinc-900 bg-white px-6 py-3 text-xs font-medium text-zinc-900 transition-colors hover:bg-zinc-50 sm:text-sm"
-            >
-              Try It On
-            </Link>
-            {addedToCart && (
+          {addedToCart && (
+            <div className="mt-3">
               <Link
                 href="/cart"
-                className="flex items-center justify-center rounded-full border border-zinc-200 bg-zinc-50 px-6 py-3 text-xs font-medium text-zinc-900 transition-colors hover:border-zinc-900 sm:text-sm"
+                className="flex w-full items-center justify-center rounded-full border border-zinc-900 bg-white px-6 py-3 text-xs font-medium text-zinc-900 transition-colors hover:bg-zinc-50 sm:text-sm"
               >
                 View Bag
               </Link>
-            )}
-          </div>
+            </div>
+          )}
 
           {/* Accordion Cards (matching product_detail.png) */}
           <div className="mt-6 space-y-3">

@@ -14,7 +14,6 @@ const NAV_LINKS = [
   { label: "Collections", href: "/#collections" },
   { label: "Women", href: "/products?gender=women" },
   { label: "Men", href: "/products?gender=men" },
-  { label: "Virtual Try-On", href: "/try-on" },
   { label: "About", href: "/#about" },
 ];
 
