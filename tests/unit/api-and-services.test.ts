@@ -247,6 +247,7 @@ describe("cart.service and checkout.service", () => {
       createMockOrderTransaction: vi.fn(async () => ({
         id: VALID_UUID,
         userId: null,
+        customerId: null,
         status: "PENDING" as const,
         subtotal: new Prisma.Decimal("199.00"),
         total: new Prisma.Decimal("199.00"),

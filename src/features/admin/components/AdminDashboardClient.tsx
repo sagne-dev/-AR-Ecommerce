@@ -5,6 +5,16 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState, type FormEvent } from "react";
 import { formatPrice } from "@/lib/format";
+import type { AdminOverviewData } from "@/server/services/admin-operations.service";
+import { AdminOverviewPanel } from "./AdminOverviewPanel";
+import {
+  AdminCustomersPanel,
+  AdminOrdersPanel,
+  AdminPaymentsPanel,
+  type AdminCustomerRecord,
+  type AdminOrderRecord,
+  type AdminPaymentRecord,
+} from "./AdminOperationsPanels";
 
 export interface AdminVariantRecord {
   id: string;
@@ -39,9 +49,15 @@ export interface AdminProductRecord {
   updatedAt: string;
 }
 
+type AdminTab = "overview" | "products" | "orders" | "payments" | "customers";
+
 interface AdminDashboardClientProps {
   adminEmail: string;
   initialProducts: AdminProductRecord[];
+  initialOverview: AdminOverviewData;
+  initialOrders: AdminOrderRecord[];
+  initialPayments: AdminPaymentRecord[];
+  initialCustomers: AdminCustomerRecord[];
   dbConnected: boolean;
   dbErrorMessage: string | null;
 }
@@ -156,11 +172,20 @@ function productToFormState(product: AdminProductRecord): ProductFormState {
 export function AdminDashboardClient({
   adminEmail,
   initialProducts,
+  initialOverview,
+  initialOrders,
+  initialPayments,
+  initialCustomers,
   dbConnected,
   dbErrorMessage,
 }: AdminDashboardClientProps) {
   const router = useRouter();
+  const [activeTab, setActiveTab] = useState<AdminTab>("overview");
   const [products, setProducts] = useState<AdminProductRecord[]>(initialProducts);
+  const [overview, setOverview] = useState<AdminOverviewData>(initialOverview);
+  const [orders, setOrders] = useState<AdminOrderRecord[]>(initialOrders);
+  const [payments, setPayments] = useState<AdminPaymentRecord[]>(initialPayments);
+  const [customers] = useState<AdminCustomerRecord[]>(initialCustomers);
   const [categoryFilter, setCategoryFilter] = useState<string>("all");
   const [search, setSearch] = useState("");
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
@@ -398,7 +423,91 @@ export function AdminDashboardClient({
         </div>
       )}
 
-      {/* Filter Toolbar */}
+      {/* Navigation Tabs */}
+      <nav
+        aria-label="Admin sections"
+        className="mt-6 flex flex-wrap items-center gap-2 border-b border-zinc-200 pb-4"
+      >
+        {(
+          [
+            { id: "overview", label: "Overview" },
+            { id: "products", label: `Products (${products.length})` },
+            { id: "orders", label: `Orders (${orders.length})` },
+            { id: "payments", label: `Payments (${payments.length})` },
+            { id: "customers", label: `Customers (${customers.length})` },
+          ] as const
+        ).map((tab) => (
+          <button
+            key={tab.id}
+            type="button"
+            onClick={() => setActiveTab(tab.id)}
+            className={`rounded-full px-4 py-2 text-xs font-medium transition-colors ${
+              activeTab === tab.id
+                ? "bg-[#18181B] text-white"
+                : "border border-zinc-200 bg-white text-zinc-700 hover:border-zinc-900"
+            }`}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </nav>
+
+      {activeTab === "overview" && <AdminOverviewPanel overview={overview} />}
+
+      {activeTab === "orders" && (
+        <AdminOrdersPanel
+          orders={orders}
+          onOrderUpdated={(updated) => {
+            setOrders((prev) =>
+              prev.map((o) => (o.id === updated.id ? updated : o)),
+            );
+            setStatusMessage(`Order #${updated.id.slice(0, 8)} marked ${updated.status}.`);
+          }}
+          onError={(msg) => setErrorMessage(msg)}
+        />
+      )}
+
+      {activeTab === "payments" && (
+        <AdminPaymentsPanel
+          payments={payments}
+          onPaymentUpdated={(updated) => {
+            setPayments((prev) =>
+              prev.map((p) => (p.id === updated.id ? updated : p)),
+            );
+            setOverview((prev) => {
+              const nextPayments = payments.map((p) =>
+                p.id === updated.id ? updated : p,
+              );
+              const succeeded = nextPayments.filter(
+                (p) => p.status === "SUCCEEDED",
+              );
+              return {
+                ...prev,
+                successfulPayments: succeeded.length,
+                pendingPayments: nextPayments.filter(
+                  (p) => p.status === "PENDING",
+                ).length,
+                totalRevenue: succeeded.reduce(
+                  (sum, p) => sum + Number(p.amount),
+                  0,
+                ),
+              };
+            });
+            setStatusMessage(
+              `Payment #${updated.id.slice(0, 8)} marked ${updated.status}.`,
+            );
+          }}
+          onError={(msg) => setErrorMessage(msg)}
+        />
+      )}
+
+      {activeTab === "customers" && (
+        <AdminCustomersPanel customers={customers} />
+      )}
+
+      {activeTab === "products" && (
+        <>
+          {/* Filter Toolbar */}
       <div className="mt-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div className="flex flex-wrap items-center gap-2">
           <button
@@ -550,7 +659,9 @@ export function AdminDashboardClient({
             </table>
           </div>
         )}
-      </div>
+          </div>
+        </>
+      )}
 
       {/* Add / Edit Modal */}
       {modalOpen && (

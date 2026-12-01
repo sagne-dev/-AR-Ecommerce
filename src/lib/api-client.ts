@@ -231,6 +231,9 @@ export async function clearCartApi(): Promise<ApiCartResponse> {
 
 export async function submitMockCheckoutApi(payload: {
   customerNote?: string;
+  customerName?: string;
+  customerEmail?: string;
+  customerCity?: string;
 }): Promise<ApiCheckoutResponse> {
   const response = await fetch("/api/checkout", {
     method: "POST",

@@ -31,9 +31,14 @@ export async function processMockCheckout(
     throw new ApiError("VALIDATION_ERROR", "Your shopping cart is empty.", 400);
   }
 
-  checkoutRequestSchema.parse(rawBody);
+  const parsed = checkoutRequestSchema.parse(rawBody);
 
-  const order = await repo.createMockOrderTransaction(sessionId);
+  const order = await repo.createMockOrderTransaction(sessionId, {
+    customerName: parsed.customerName,
+    customerEmail: parsed.customerEmail,
+    customerPhone: parsed.customerPhone,
+    customerCity: parsed.customerCity,
+  });
 
   return {
     mode: "MOCK_CHECKOUT" as const,

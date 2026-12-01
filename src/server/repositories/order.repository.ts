@@ -1,7 +1,17 @@
 import { getPrismaClient } from "@/lib/prisma";
 import { ApiError } from "@/server/errors/api-error";
 
-export async function createMockOrderTransaction(sessionId: string) {
+export interface CheckoutCustomerInput {
+  customerName?: string;
+  customerEmail?: string;
+  customerPhone?: string;
+  customerCity?: string;
+}
+
+export async function createMockOrderTransaction(
+  sessionId: string,
+  customerInput?: CheckoutCustomerInput,
+) {
   const prisma = getPrismaClient();
 
   return prisma.$transaction(async (tx) => {
@@ -90,14 +100,43 @@ export async function createMockOrderTransaction(sessionId: string) {
 
     const subtotalStr = (subtotalCents / 100).toFixed(2);
 
+    let customerId: string | undefined;
+    if (customerInput?.customerEmail) {
+      const customer = await tx.customer.upsert({
+        where: { email: customerInput.customerEmail.toLowerCase() },
+        update: {
+          name: customerInput.customerName ?? "Guest Customer",
+          phone: customerInput.customerPhone ?? null,
+          city: customerInput.customerCity ?? null,
+        },
+        create: {
+          name: customerInput.customerName ?? "Guest Customer",
+          email: customerInput.customerEmail.toLowerCase(),
+          phone: customerInput.customerPhone ?? null,
+          city: customerInput.customerCity ?? null,
+        },
+      });
+      customerId = customer.id;
+    }
+
     const order = await tx.order.create({
       data: {
         status: "PENDING",
+        customerId: customerId ?? null,
         subtotal: subtotalStr,
         total: subtotalStr,
         currency: "ETB",
         items: {
           create: orderItemsData,
+        },
+        payment: {
+          create: {
+            customerId: customerId ?? null,
+            amount: subtotalStr,
+            currency: "ETB",
+            status: "PENDING",
+            method: "MOCK_CHECKOUT",
+          },
         },
       },
       include: {

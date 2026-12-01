@@ -78,6 +78,9 @@ export function CheckoutPageClient() {
     try {
       const response = await submitMockCheckoutApi({
         customerNote: parsed.data.customerNote,
+        customerName: parsed.data.fullName,
+        customerEmail: parsed.data.email,
+        customerCity: parsed.data.city,
       });
       setOrderResult(response.data);
       clearCart();
