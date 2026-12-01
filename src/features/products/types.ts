@@ -1,4 +1,6 @@
 export type ProductCategorySlug =
+  | "jackets"
+  | "hoodies"
   | "clothing"
   | "smartphones"
   | "electronics"

@@ -9,7 +9,7 @@ export const productListQuerySchema = z.object({
   ),
   limit: z.preprocess(
     (val) => (val === undefined || val === "" ? 12 : val),
-    z.coerce.number().int().min(1).max(48),
+    z.coerce.number().int().min(1).max(200),
   ),
   sort: z.enum(["relevance", "price_asc", "price_desc", "newest"]).default("relevance"),
 });

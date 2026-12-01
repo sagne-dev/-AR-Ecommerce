@@ -1,6 +1,8 @@
 import { z } from "zod";
 
 export const ADMIN_CATEGORY_SLUGS = [
+  "jackets",
+  "hoodies",
   "clothing",
   "smartphones",
   "electronics",

@@ -119,7 +119,7 @@ export async function loadStorefrontProducts(): Promise<{
   }
 
   try {
-    const result = await listProducts({ limit: "48", page: "1" });
+    const result = await listProducts({ limit: "200", page: "1" });
     return {
       source: "database",
       products: result.data.map(mapApiProductToStorefrontProduct),

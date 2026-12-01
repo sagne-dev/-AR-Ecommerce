@@ -24,7 +24,9 @@ test.describe("Storefront navigation and catalog", () => {
     await expect(page.getByPlaceholder("Search...")).toBeVisible();
 
     await page.getByRole("tab", { name: "Smartphones" }).click();
-    await expect(page.getByText("Apple iPhone 16 Pro")).toBeVisible();
+    await expect(
+      page.getByText("Apple iPhone 16 Pro", { exact: true }),
+    ).toBeVisible();
 
     await page.getByRole("tab", { name: "All" }).click();
     await page.getByPlaceholder("Search...").fill("Dream Blazer");

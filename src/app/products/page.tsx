@@ -15,6 +15,8 @@ interface ProductsPageProps {
 }
 
 const VALID_CATEGORIES = new Set<ProductCategorySlug>([
+  "jackets",
+  "hoodies",
   "clothing",
   "smartphones",
   "electronics",

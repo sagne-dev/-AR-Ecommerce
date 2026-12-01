@@ -19,6 +19,8 @@ interface ProductCatalogClientProps {
 
 const CATEGORY_TABS: Array<{ label: string; value: ProductCategorySlug | "all" }> = [
   { label: "All", value: "all" },
+  { label: "Jackets", value: "jackets" },
+  { label: "Hoodies", value: "hoodies" },
   { label: "Clothing", value: "clothing" },
   { label: "Smartphones", value: "smartphones" },
   { label: "Electronics", value: "electronics" },
@@ -61,7 +63,7 @@ export function ProductCatalogClient({
         category,
         search: search.trim() || undefined,
         sort: sortMap[sort],
-        limit: 48,
+        limit: 200,
       },
       controller.signal,
     )

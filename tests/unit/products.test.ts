@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
+  CATEGORIES,
   filterProducts,
   getFeaturedProducts,
   getProductBySlug,
+  MOCK_PRODUCTS,
 } from "@/features/products/data/mock-products";
 import { formatPrice } from "@/lib/format";
 
@@ -46,6 +48,24 @@ describe("mock-products helpers", () => {
       expect(sortedAsc[i]!.price).toBeGreaterThanOrEqual(
         sortedAsc[i - 1]!.price,
       );
+    }
+  });
+
+  it("provides at least 20 real ETB products for every section with unique slugs", () => {
+    expect(CATEGORIES).toHaveLength(7);
+    const slugs = new Set(MOCK_PRODUCTS.map((p) => p.slug));
+    expect(slugs.size).toBe(MOCK_PRODUCTS.length);
+
+    const wearableCategories = new Set(["jackets", "hoodies", "clothing"]);
+    for (const category of CATEGORIES) {
+      const items = filterProducts({ category: category.slug });
+      expect(items.length).toBeGreaterThanOrEqual(20);
+      expect(items.every((p) => p.currency === "ETB" && p.price > 0)).toBe(true);
+      expect(
+        items.every(
+          (p) => p.tryOnSupported === wearableCategories.has(category.slug),
+        ),
+      ).toBe(true);
     }
   });
 });

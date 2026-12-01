@@ -47,12 +47,16 @@ interface AdminDashboardClientProps {
 }
 
 const CATEGORY_OPTIONS = [
+  { slug: "jackets", label: "Jackets" },
+  { slug: "hoodies", label: "Hoodies" },
   { slug: "clothing", label: "Clothing" },
   { slug: "smartphones", label: "Smartphones" },
   { slug: "electronics", label: "Electronics" },
   { slug: "audio", label: "Audio" },
   { slug: "accessories", label: "Accessories" },
 ] as const;
+
+const WEARABLE_CATEGORIES = new Set(["clothing", "jackets", "hoodies"]);
 
 const IMAGE_PRESETS = [
   { label: "Clothing — Blazer", url: "/images/solene-blazer.jpg" },
@@ -215,7 +219,9 @@ export function AdminDashboardClient({
     setForm((prev) => ({
       ...prev,
       categorySlug: nextSlug,
-      tryOnSupported: editingProduct ? prev.tryOnSupported : nextSlug === "clothing",
+      tryOnSupported: editingProduct
+        ? prev.tryOnSupported
+        : WEARABLE_CATEGORIES.has(nextSlug),
     }));
   }
 
