@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 1000" fill="none">
+  <rect width="800" height="1000" fill="#F4F4F5"/>
+  <rect x="348" y="210" width="104" height="510" rx="22" fill="#27272A"/>
+  <circle cx="400" cy="465" r="115" fill="#18181B"/>
+  <circle cx="400" cy="465" r="95" fill="#FAFAFA"/>
+  <line x1="400" y1="465" x2="400" y2="405" stroke="#18181B" stroke-width="5" stroke-linecap="round"/>
+  <line x1="400" y1="465" x2="445" y2="485" stroke="#18181B" stroke-width="4" stroke-linecap="round"/>
+  <circle cx="400" cy="465" r="7" fill="#18181B"/>
+  <text x="400" y="855" text-anchor="middle" fill="#52525B" font-family="system-ui, sans-serif" font-size="20" letter-spacing="6">ACCESSORIES</text>
+</svg>

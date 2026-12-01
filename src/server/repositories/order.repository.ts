@@ -95,7 +95,7 @@ export async function createMockOrderTransaction(sessionId: string) {
         status: "PENDING",
         subtotal: subtotalStr,
         total: subtotalStr,
-        currency: "USD",
+        currency: "ETB",
         items: {
           create: orderItemsData,
         },

@@ -27,13 +27,13 @@ export function CartSummaryCard({
         <div className="flex items-center justify-between text-zinc-600">
           <dt>Items ({itemCount})</dt>
           <dd className="font-medium text-zinc-900">
-            {formatPrice(subtotal, "USD")}
+            {formatPrice(subtotal, "ETB")}
           </dd>
         </div>
         <div className="flex items-center justify-between text-zinc-600">
           <dt>Estimated Shipping</dt>
           <dd className="text-zinc-500">
-            {subtotal >= 150 ? "Complimentary" : "Calculated at checkout"}
+            {subtotal >= 5000 ? "Complimentary" : "Calculated at checkout"}
           </dd>
         </div>
       </dl>
@@ -41,7 +41,7 @@ export function CartSummaryCard({
       <div className="mt-4 flex items-center justify-between">
         <span className="text-sm font-semibold text-zinc-900">Subtotal</span>
         <span className="text-base font-semibold text-zinc-900">
-          {formatPrice(subtotal, "USD")}
+          {formatPrice(subtotal, "ETB")}
         </span>
       </div>
 

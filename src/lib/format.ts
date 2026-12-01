@@ -1,10 +1,14 @@
-export function formatPrice(amount: number, currency: "USD" = "USD"): string {
-  const formatted = new Intl.NumberFormat("en-US", {
-    style: "currency",
-    currency,
+export type SupportedCurrency = "ETB";
+
+export function formatPrice(
+  amount: number,
+  currency: SupportedCurrency = "ETB",
+): string {
+  const safeAmount = Number.isFinite(amount) ? amount : 0;
+  const formattedNumber = new Intl.NumberFormat("en-US", {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
-  }).format(amount);
+  }).format(safeAmount);
 
-  return `${formatted} ${currency}`;
+  return `${currency} ${formattedNumber}`;
 }

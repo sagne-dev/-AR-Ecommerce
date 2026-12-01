@@ -48,11 +48,22 @@ export interface ApiProductListItem {
   slug: string;
   description: string;
   price: string;
+  compareAtPrice?: string | null;
+  gender?: string | null;
+  tryOnSupported?: boolean;
+  specifications?: Record<string, string>;
   category: {
     id: string;
     name: string;
     slug: string;
   };
+  variants?: Array<{
+    id: string;
+    size: string | null;
+    color: string | null;
+    sku: string;
+    stockQuantity: number;
+  }>;
   assets: Array<{
     id: string;
     type: string;
@@ -102,7 +113,7 @@ export interface ApiCartResponse {
     }>;
     itemCount: number;
     subtotal: string;
-    currency: "USD";
+    currency: "ETB";
   };
 }
 

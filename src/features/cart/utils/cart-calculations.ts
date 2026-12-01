@@ -93,6 +93,6 @@ export function getCartSummary(items: CartItem[]): CartSummary {
   return {
     itemCount: calculateCartItemCount(items),
     subtotal: calculateCartSubtotal(items),
-    currency: "USD",
+    currency: "ETB",
   };
 }

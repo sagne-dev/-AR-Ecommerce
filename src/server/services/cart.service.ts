@@ -28,7 +28,7 @@ export function formatCartResponse(cart: CartWithItems | null) {
       items: [],
       itemCount: 0,
       subtotal: "0.00",
-      currency: "USD",
+      currency: "ETB",
     };
   }
 
@@ -64,7 +64,7 @@ export function formatCartResponse(cart: CartWithItems | null) {
     items,
     itemCount,
     subtotal: (subtotalCents / 100).toFixed(2),
-    currency: "USD",
+    currency: "ETB",
   };
 }
 

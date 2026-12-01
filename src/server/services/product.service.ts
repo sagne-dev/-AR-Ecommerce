@@ -26,7 +26,18 @@ export async function listProducts(
       slug: product.slug,
       description: product.description,
       price: product.price.toString(),
+      compareAtPrice: product.compareAtPrice
+        ? product.compareAtPrice.toString()
+        : null,
+      currency: "ETB" as const,
+      gender: product.gender ?? "unisex",
+      tryOnSupported: product.tryOnSupported,
+      specifications:
+        product.specifications && typeof product.specifications === "object"
+          ? (product.specifications as Record<string, string>)
+          : {},
       category: product.category,
+      variants: "variants" in product ? product.variants : [],
       assets: product.assets,
     })),
     pagination: {
@@ -56,6 +67,16 @@ export async function getProductDetailBySlug(
       slug: product.slug,
       description: product.description,
       price: product.price.toString(),
+      compareAtPrice: product.compareAtPrice
+        ? product.compareAtPrice.toString()
+        : null,
+      currency: "ETB" as const,
+      gender: product.gender ?? "unisex",
+      tryOnSupported: product.tryOnSupported,
+      specifications:
+        product.specifications && typeof product.specifications === "object"
+          ? (product.specifications as Record<string, string>)
+          : {},
       category: product.category,
       variants: product.variants,
       assets: product.assets,

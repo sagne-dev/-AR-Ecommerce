@@ -20,7 +20,7 @@ const SAMPLE_BLAZER: AddToCartInput = {
   size: "M",
   color: "Beige",
   unitPrice: 199,
-  currency: "USD",
+  currency: "ETB",
   imageUrl: "/images/solene-blazer.jpg",
 };
 
@@ -33,7 +33,7 @@ const SAMPLE_HOODIE: AddToCartInput = {
   size: "L",
   color: "Charcoal",
   unitPrice: 120.5,
-  currency: "USD",
+  currency: "ETB",
   imageUrl: "/images/charcoal-hoodie.jpg",
 };
 
@@ -89,7 +89,7 @@ describe("cart-calculations", () => {
     expect(getCartSummary([])).toEqual({
       itemCount: 0,
       subtotal: 0,
-      currency: "USD",
+      currency: "ETB",
     });
   });
 });

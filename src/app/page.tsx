@@ -3,10 +3,14 @@ import Link from "next/link";
 import { Header } from "@/components/layout/Header";
 import { Footer } from "@/components/layout/Footer";
 import { ProductGrid } from "@/components/products/ProductGrid";
-import { CATEGORIES, getFeaturedProducts } from "@/features/products/data/mock-products";
+import { CATEGORIES } from "@/features/products/data/mock-products";
+import { loadStorefrontFeaturedProducts } from "@/server/services/storefront-catalog.service";
 
-export default function HomePage() {
-  const featuredProducts = getFeaturedProducts().slice(0, 4);
+export const dynamic = "force-dynamic";
+
+export default async function HomePage() {
+  const { products } = await loadStorefrontFeaturedProducts();
+  const featuredProducts = products.slice(0, 4);
 
   return (
     <div className="flex min-h-screen flex-col bg-white">

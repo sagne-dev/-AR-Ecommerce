@@ -144,7 +144,7 @@ export function CheckoutPageClient() {
             Order ID: <span className="font-mono text-zinc-900">{orderResult.order.id}</span>{" "}
             &bull; Total:{" "}
             <span className="font-semibold text-zinc-900">
-              {formatPrice(Number(orderResult.order.total), "USD")}
+              {formatPrice(Number(orderResult.order.total), "ETB")}
             </span>
           </p>
           <Link
@@ -376,7 +376,7 @@ export function CheckoutPageClient() {
             <div className="mt-4 flex items-center justify-between border-t border-zinc-200 pt-4">
               <span className="text-sm font-semibold text-zinc-900">Total</span>
               <span className="text-base font-semibold text-zinc-900">
-                {formatPrice(subtotal, "USD")}
+                {formatPrice(subtotal, "ETB")}
               </span>
             </div>
           </aside>

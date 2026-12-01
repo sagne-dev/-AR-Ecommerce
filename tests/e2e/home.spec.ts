@@ -23,16 +23,16 @@ test.describe("Storefront navigation and catalog", () => {
     await page.goto("/products");
     await expect(page.getByPlaceholder("Search...")).toBeVisible();
 
-    await page.getByRole("tab", { name: "Jackets" }).click();
-    await expect(page.getByText("Cargo Jacket")).toBeVisible();
+    await page.getByRole("tab", { name: "Smartphones" }).click();
+    await expect(page.getByText("Aether Phone 16 Pro")).toBeVisible();
 
     await page.getByRole("tab", { name: "All" }).click();
     await page.getByPlaceholder("Search...").fill("Solene");
-    await page.getByRole("link", { name: "Solene Blazer" }).first().click();
+    await page.getByRole("link", { name: "Solene Linen Blazer" }).first().click();
 
     await expect(page).toHaveURL(/\/products\/solene-blazer/);
     await expect(
-      page.getByRole("heading", { name: "Solene Blazer" }),
+      page.getByRole("heading", { name: "Solene Linen Blazer" }),
     ).toBeVisible();
 
     await page.getByRole("radio", { name: "M" }).click();
@@ -56,21 +56,21 @@ test.describe("Storefront navigation and catalog", () => {
     await page.getByRole("link", { name: "View Bag" }).click();
 
     await expect(page).toHaveURL(/\/cart/);
-    await expect(page.getByText("Solene Blazer")).toBeVisible();
+    await expect(page.getByText("Solene Linen Blazer")).toBeVisible();
 
     await page
-      .getByRole("button", { name: /Increase quantity of Solene Blazer/i })
+      .getByRole("button", { name: /Increase quantity of Solene Linen Blazer/i })
       .click();
     await expect(page.getByTestId("header-cart-count")).toHaveText("2");
-    await expect(page.getByText("$398.00 USD").first()).toBeVisible();
+    await expect(page.getByText("ETB 25,000.00").first()).toBeVisible();
 
     await page
-      .getByRole("button", { name: /Decrease quantity of Solene Blazer/i })
+      .getByRole("button", { name: /Decrease quantity of Solene Linen Blazer/i })
       .click();
     await expect(page.getByTestId("header-cart-count")).toHaveText("1");
 
     await page
-      .getByRole("button", { name: /Remove Solene Blazer/i })
+      .getByRole("button", { name: /Remove Solene Linen Blazer/i })
       .click();
     await expect(page.getByText("Your shopping bag is empty")).toBeVisible();
   });
@@ -80,17 +80,17 @@ test.describe("Storefront navigation and catalog", () => {
   }) => {
     await page.goto("/products");
     await page
-      .getByRole("button", { name: /Add Solene Blazer to wishlist/i })
+      .getByRole("button", { name: /Add Solene Linen Blazer to wishlist/i })
       .click();
 
     await expect(page.getByTestId("header-favorites-count")).toHaveText("1");
     await page.getByRole("link", { name: /Saved items/i }).click();
 
     await expect(page).toHaveURL(/\/favorites/);
-    await expect(page.getByText("Solene Blazer")).toBeVisible();
+    await expect(page.getByText("Solene Linen Blazer")).toBeVisible();
 
     await page
-      .getByRole("button", { name: /Remove Solene Blazer from wishlist/i })
+      .getByRole("button", { name: /Remove Solene Linen Blazer from wishlist/i })
       .click();
     await expect(page.getByTestId("header-favorites-count")).toHaveText("0");
     await expect(page.getByText("No saved items yet")).toBeVisible();
@@ -152,8 +152,8 @@ test.describe("Storefront navigation and catalog", () => {
             productSlug: body.productSlug,
             productName:
               body.productSlug === "solene-blazer"
-                ? "Solene Blazer"
-                : "Cargo Jacket",
+                ? "Solene Linen Blazer"
+                : "Utility Cargo Jacket",
             generatedImageDataUrl: `data:image/png;base64,${tinyPngBase64}`,
             caption: null,
           },
@@ -178,14 +178,14 @@ test.describe("Storefront navigation and catalog", () => {
     await expect(page).toHaveURL(/\/products/);
     await expect(page.getByTestId("floating-tryon-widget")).toBeVisible();
 
-    // Trigger Try On for Solene Blazer
+    // Trigger Try On for Solene Linen Blazer
     const blazerCard = page
       .locator("article")
-      .filter({ hasText: "Solene Blazer" })
+      .filter({ hasText: "Solene Linen Blazer" })
       .first();
     await blazerCard.getByRole("button", { name: "Try On" }).click();
     await expect(
-      page.getByAltText("Virtual try-on preview wearing Solene Blazer"),
+      page.getByAltText("Virtual try-on preview wearing Solene Linen Blazer"),
     ).toBeVisible();
 
     // Reset returns to original photo
@@ -194,11 +194,11 @@ test.describe("Storefront navigation and catalog", () => {
       page.getByAltText("Your original saved photo"),
     ).toBeVisible();
 
-    // Navigate to Cargo Jacket PDP and trigger Try On again
+    // Navigate to Utility Cargo Jacket PDP and trigger Try On again
     await page.goto("/products/cargo-jacket");
     await page.getByRole("button", { name: "Try On" }).click();
     await expect(
-      page.getByAltText("Virtual try-on preview wearing Cargo Jacket"),
+      page.getByAltText("Virtual try-on preview wearing Utility Cargo Jacket"),
     ).toBeVisible();
 
     // Both API calls must have used the exact same original customer photo
@@ -208,5 +208,28 @@ test.describe("Storefront navigation and catalog", () => {
     // Clear removes session data
     await page.getByRole("button", { name: "Clear", exact: true }).click();
     await expect(page.getByTestId("floating-tryon-launcher")).toBeVisible();
+  });
+
+  test("gates Virtual Try-On to wearable Clothing products and protects /admin routes", async ({
+    page,
+    request,
+  }) => {
+    await page.goto("/products/aether-phone-16-pro");
+    await expect(
+      page.getByRole("heading", { name: "Aether Phone 16 Pro" }),
+    ).toBeVisible();
+    await expect(
+      page.getByText("Virtual Try-On is available for wearable Clothing items only."),
+    ).toBeVisible();
+    await expect(page.getByRole("button", { name: "Try On" })).toHaveCount(0);
+
+    await page.goto("/admin");
+    await expect(page).toHaveURL(/\/admin\/login/);
+    await expect(
+      page.getByRole("heading", { name: "Admin Sign In" }),
+    ).toBeVisible();
+
+    const apiRes = await request.get("/api/admin/products");
+    expect(apiRes.status()).toBe(401);
   });
 });

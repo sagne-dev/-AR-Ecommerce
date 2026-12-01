@@ -284,17 +284,23 @@ export function ProductDetailClient({ product }: ProductDetailClientProps) {
           </div>
 
           <div className="mt-3 flex flex-col gap-2 sm:flex-row">
-            <div className="flex-1">
-              <TryOnButton
-                product={{
-                  slug: liveProduct.slug,
-                  name: liveProduct.name,
-                  imageUrl: liveProduct.images[0] ?? "/images/solene-blazer.jpg",
-                  categoryLabel: liveProduct.categoryLabel,
-                }}
-                variant="pdp"
-              />
-            </div>
+            {liveProduct.tryOnSupported ? (
+              <div className="flex-1">
+                <TryOnButton
+                  product={{
+                    slug: liveProduct.slug,
+                    name: liveProduct.name,
+                    imageUrl: liveProduct.images[0] ?? "/images/solene-blazer.jpg",
+                    categoryLabel: liveProduct.categoryLabel,
+                  }}
+                  variant="pdp"
+                />
+              </div>
+            ) : (
+              <div className="flex flex-1 items-center rounded-full border border-zinc-200 bg-zinc-50 px-5 py-3 text-xs text-zinc-500">
+                Virtual Try-On is available for wearable Clothing items only.
+              </div>
+            )}
             {addedToCart && (
               <Link
                 href="/cart"
@@ -324,7 +330,7 @@ export function ProductDetailClient({ product }: ProductDetailClientProps) {
               </button>
               {openSection === "offers" && (
                 <div className="border-t border-zinc-100 px-5 py-3.5 text-xs text-zinc-600">
-                  Complimentary express shipping on orders over $150 USD.
+                  Complimentary express delivery across Addis Ababa on orders over ETB 5,000.00.
                 </div>
               )}
             </div>
@@ -346,21 +352,37 @@ export function ProductDetailClient({ product }: ProductDetailClientProps) {
               </button>
               {openSection === "details" && (
                 <div className="space-y-4 border-t border-zinc-100 px-5 py-4 text-xs leading-relaxed text-zinc-600">
-                  <p>{product.description}</p>
-                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                    <div>
-                      <p className="font-medium text-zinc-900">Fit:</p>
-                      <p className="mt-0.5">{product.fit}</p>
-                    </div>
-                    <div>
-                      <p className="font-medium text-zinc-900">Fabric:</p>
-                      <p className="mt-0.5">{product.fabric}</p>
-                    </div>
-                  </div>
-                  <div>
-                    <p className="font-medium text-zinc-900">Care:</p>
-                    <p className="mt-0.5">{product.care}</p>
-                  </div>
+                  <p>{liveProduct.description}</p>
+                  {liveProduct.specifications &&
+                  Object.keys(liveProduct.specifications).length > 0 ? (
+                    <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                      {Object.entries(liveProduct.specifications).map(
+                        ([key, value]) => (
+                          <div key={key}>
+                            <dt className="font-medium text-zinc-900">{key}:</dt>
+                            <dd className="mt-0.5">{value}</dd>
+                          </div>
+                        ),
+                      )}
+                    </dl>
+                  ) : (
+                    <>
+                      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                        <div>
+                          <p className="font-medium text-zinc-900">Fit:</p>
+                          <p className="mt-0.5">{liveProduct.fit}</p>
+                        </div>
+                        <div>
+                          <p className="font-medium text-zinc-900">Fabric:</p>
+                          <p className="mt-0.5">{liveProduct.fabric}</p>
+                        </div>
+                      </div>
+                      <div>
+                        <p className="font-medium text-zinc-900">Care:</p>
+                        <p className="mt-0.5">{liveProduct.care}</p>
+                      </div>
+                    </>
+                  )}
                 </div>
               )}
             </div>

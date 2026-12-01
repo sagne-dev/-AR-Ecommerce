@@ -7,9 +7,9 @@ import {
 import { formatPrice } from "@/lib/format";
 
 describe("formatPrice", () => {
-  it("formats USD prices consistently", () => {
-    expect(formatPrice(199)).toBe("$199.00 USD");
-    expect(formatPrice(120.5)).toBe("$120.50 USD");
+  it("formats ETB prices consistently", () => {
+    expect(formatPrice(12500)).toBe("ETB 12,500.00");
+    expect(formatPrice(120.5, "ETB")).toBe("ETB 120.50");
   });
 });
 
@@ -20,16 +20,23 @@ describe("mock-products helpers", () => {
     expect(featured.every((p) => p.featured)).toBe(true);
   });
 
-  it("finds a product by slug", () => {
+  it("finds a product by slug and checks tryOnSupported", () => {
     const blazer = getProductBySlug("solene-blazer");
     expect(blazer).toBeDefined();
-    expect(blazer?.name).toBe("Solene Blazer");
+    expect(blazer?.name).toBe("Solene Linen Blazer");
+    expect(blazer?.tryOnSupported).toBe(true);
+    expect(blazer?.currency).toBe("ETB");
+
+    const phone = getProductBySlug("aether-phone-16-pro");
+    expect(phone).toBeDefined();
+    expect(phone?.category).toBe("smartphones");
+    expect(phone?.tryOnSupported).toBe(false);
   });
 
-  it("filters by category, search query, and sorts by price", () => {
-    const jackets = filterProducts({ category: "jackets" });
-    expect(jackets.length).toBeGreaterThan(0);
-    expect(jackets.every((p) => p.category === "jackets")).toBe(true);
+  it("filters by multi-category slug, search query, and sorts by price", () => {
+    const smartphones = filterProducts({ category: "smartphones" });
+    expect(smartphones.length).toBeGreaterThan(0);
+    expect(smartphones.every((p) => p.category === "smartphones")).toBe(true);
 
     const searchResult = filterProducts({ search: "Solene" });
     expect(searchResult.map((p) => p.slug)).toEqual(["solene-blazer"]);

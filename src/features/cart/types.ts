@@ -8,7 +8,7 @@ export interface CartItem {
   size: string;
   color: string;
   unitPrice: number;
-  currency: "USD";
+  currency: "ETB";
   imageUrl: string;
   quantity: number;
 }
@@ -22,7 +22,7 @@ export interface AddToCartInput {
   size: string;
   color: string;
   unitPrice: number;
-  currency: "USD";
+  currency: "ETB";
   imageUrl: string;
   quantity?: number;
 }
@@ -30,5 +30,5 @@ export interface AddToCartInput {
 export interface CartSummary {
   itemCount: number;
   subtotal: number;
-  currency: "USD";
+  currency: "ETB";
 }

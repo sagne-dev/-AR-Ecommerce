@@ -45,6 +45,12 @@ async function main() {
           name: product.name,
           description: product.description,
           price: product.price.toFixed(2),
+          compareAtPrice: product.compareAtPrice
+            ? product.compareAtPrice.toFixed(2)
+            : null,
+          gender: product.gender,
+          tryOnSupported: product.tryOnSupported,
+          specifications: product.specifications ?? {},
           categoryId,
           isActive: true,
         },
@@ -53,6 +59,12 @@ async function main() {
           slug: product.slug,
           description: product.description,
           price: product.price.toFixed(2),
+          compareAtPrice: product.compareAtPrice
+            ? product.compareAtPrice.toFixed(2)
+            : null,
+          gender: product.gender,
+          tryOnSupported: product.tryOnSupported,
+          specifications: product.specifications ?? {},
           categoryId,
           isActive: true,
         },
@@ -79,11 +91,11 @@ async function main() {
         });
       }
 
-      await prisma.productAsset.deleteMany({
+      const existingAssets = await prisma.productAsset.count({
         where: { productId: upsertedProduct.id },
       });
 
-      if (product.images.length > 0) {
+      if (existingAssets === 0 && product.images.length > 0) {
         await prisma.productAsset.createMany({
           data: product.images.map((url, index) => ({
             productId: upsertedProduct.id,
@@ -96,7 +108,7 @@ async function main() {
     }
 
     console.log(
-      `Seeded ${CATEGORIES.length} categories and ${MOCK_PRODUCTS.length} products.`,
+      `Idempotently seeded ${CATEGORIES.length} categories and ${MOCK_PRODUCTS.length} ETB products.`,
     );
   } finally {
     await prisma.$disconnect();

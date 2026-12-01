@@ -1,0 +1,901 @@
+"use client";
+
+import Image from "next/image";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useMemo, useState, type FormEvent } from "react";
+import { formatPrice } from "@/lib/format";
+
+export interface AdminVariantRecord {
+  id: string;
+  size: string | null;
+  color: string | null;
+  sku: string;
+  stockQuantity: number;
+  isActive: boolean;
+}
+
+export interface AdminProductRecord {
+  id: string;
+  name: string;
+  slug: string;
+  description: string;
+  price: string;
+  compareAtPrice: string | null;
+  currency: "ETB";
+  gender: string;
+  tryOnSupported: boolean;
+  specifications: Record<string, string>;
+  isActive: boolean;
+  category: {
+    id: string;
+    name: string;
+    slug: string;
+  };
+  imageUrl: string;
+  totalStock: number;
+  variants: AdminVariantRecord[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+interface AdminDashboardClientProps {
+  adminEmail: string;
+  initialProducts: AdminProductRecord[];
+  dbConnected: boolean;
+  dbErrorMessage: string | null;
+}
+
+const CATEGORY_OPTIONS = [
+  { slug: "clothing", label: "Clothing" },
+  { slug: "smartphones", label: "Smartphones" },
+  { slug: "electronics", label: "Electronics" },
+  { slug: "audio", label: "Audio" },
+  { slug: "accessories", label: "Accessories" },
+] as const;
+
+const IMAGE_PRESETS = [
+  { label: "Clothing — Blazer", url: "/images/solene-blazer.jpg" },
+  { label: "Clothing — Hoodie", url: "/images/charcoal-hoodie.jpg" },
+  { label: "Clothing — Jacket", url: "/images/cargo-jacket.jpg" },
+  { label: "Clothing — Overcoat", url: "/images/hero-camel-coat.jpg" },
+  { label: "Smartphones", url: "/images/smartphone-pro.svg" },
+  { label: "Electronics", url: "/images/ultrabook-pro.svg" },
+  { label: "Audio", url: "/images/studio-headphones.svg" },
+  { label: "Accessories", url: "/images/chronograph-watch.svg" },
+];
+
+interface VariantDraft {
+  size: string;
+  color: string;
+  sku: string;
+  stockQuantity: string;
+}
+
+interface SpecDraft {
+  key: string;
+  value: string;
+}
+
+interface ProductFormState {
+  name: string;
+  categorySlug: string;
+  price: string;
+  compareAtPrice: string;
+  gender: "unisex" | "women" | "men";
+  tryOnSupported: boolean;
+  isActive: boolean;
+  imageUrl: string;
+  description: string;
+  variants: VariantDraft[];
+  specs: SpecDraft[];
+}
+
+function buildEmptyForm(categorySlug = "clothing"): ProductFormState {
+  const isClothing = categorySlug === "clothing";
+  return {
+    name: "",
+    categorySlug,
+    price: "",
+    compareAtPrice: "",
+    gender: "unisex",
+    tryOnSupported: isClothing,
+    isActive: true,
+    imageUrl: isClothing
+      ? "/images/solene-blazer.jpg"
+      : "/images/smartphone-pro.svg",
+    description: "",
+    variants: [
+      {
+        size: isClothing ? "M" : "256GB",
+        color: isClothing ? "Beige" : "Obsidian",
+        sku: "",
+        stockQuantity: "10",
+      },
+    ],
+    specs: [{ key: "Warranty / Care", value: "" }],
+  };
+}
+
+function productToFormState(product: AdminProductRecord): ProductFormState {
+  const specs = Object.entries(product.specifications ?? {}).map(
+    ([key, value]) => ({ key, value }),
+  );
+  return {
+    name: product.name,
+    categorySlug: product.category.slug,
+    price: Number(product.price).toString(),
+    compareAtPrice: product.compareAtPrice
+      ? Number(product.compareAtPrice).toString()
+      : "",
+    gender:
+      product.gender === "women" || product.gender === "men"
+        ? product.gender
+        : "unisex",
+    tryOnSupported: product.tryOnSupported,
+    isActive: product.isActive,
+    imageUrl: product.imageUrl,
+    description: product.description,
+    variants:
+      product.variants.length > 0
+        ? product.variants.map((v) => ({
+            size: v.size ?? "Standard",
+            color: v.color ?? "Default",
+            sku: v.sku,
+            stockQuantity: String(v.stockQuantity),
+          }))
+        : [{ size: "Standard", color: "Default", sku: "", stockQuantity: "0" }],
+    specs: specs.length > 0 ? specs : [{ key: "", value: "" }],
+  };
+}
+
+export function AdminDashboardClient({
+  adminEmail,
+  initialProducts,
+  dbConnected,
+  dbErrorMessage,
+}: AdminDashboardClientProps) {
+  const router = useRouter();
+  const [products, setProducts] = useState<AdminProductRecord[]>(initialProducts);
+  const [categoryFilter, setCategoryFilter] = useState<string>("all");
+  const [search, setSearch] = useState("");
+  const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  const [modalOpen, setModalOpen] = useState(false);
+  const [editingProduct, setEditingProduct] =
+    useState<AdminProductRecord | null>(null);
+  const [form, setForm] = useState<ProductFormState>(() => buildEmptyForm());
+  const [isSaving, setIsSaving] = useState(false);
+
+  const [deleteTarget, setDeleteTarget] = useState<AdminProductRecord | null>(
+    null,
+  );
+  const [isDeleting, setIsDeleting] = useState(false);
+
+  const filteredProducts = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return products.filter((p) => {
+      if (categoryFilter !== "all" && p.category.slug !== categoryFilter) {
+        return false;
+      }
+      if (
+        q &&
+        !p.name.toLowerCase().includes(q) &&
+        !p.slug.toLowerCase().includes(q) &&
+        !p.category.name.toLowerCase().includes(q)
+      ) {
+        return false;
+      }
+      return true;
+    });
+  }, [products, categoryFilter, search]);
+
+  async function handleSignOut() {
+    await fetch("/api/admin/logout", { method: "POST" });
+    router.push("/admin/login");
+    router.refresh();
+  }
+
+  function openCreateModal() {
+    setEditingProduct(null);
+    setForm(buildEmptyForm());
+    setErrorMessage(null);
+    setModalOpen(true);
+  }
+
+  function openEditModal(product: AdminProductRecord) {
+    setEditingProduct(product);
+    setForm(productToFormState(product));
+    setErrorMessage(null);
+    setModalOpen(true);
+  }
+
+  function handleCategoryChangeInForm(nextSlug: string) {
+    setForm((prev) => ({
+      ...prev,
+      categorySlug: nextSlug,
+      tryOnSupported: editingProduct ? prev.tryOnSupported : nextSlug === "clothing",
+    }));
+  }
+
+  async function handleSaveProduct(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setIsSaving(true);
+    setErrorMessage(null);
+    setStatusMessage(null);
+
+    const specifications: Record<string, string> = {};
+    for (const row of form.specs) {
+      if (row.key.trim() && row.value.trim()) {
+        specifications[row.key.trim()] = row.value.trim();
+      }
+    }
+
+    const payload = {
+      name: form.name.trim(),
+      categorySlug: form.categorySlug,
+      price: Number(form.price),
+      compareAtPrice: form.compareAtPrice.trim()
+        ? Number(form.compareAtPrice)
+        : null,
+      gender: form.gender,
+      tryOnSupported: form.tryOnSupported,
+      isActive: form.isActive,
+      imageUrl: form.imageUrl.trim(),
+      description: form.description.trim(),
+      specifications,
+      variants: form.variants.map((v) => ({
+        size: v.size.trim() || "Standard",
+        color: v.color.trim() || "Default",
+        sku: v.sku.trim() || undefined,
+        stockQuantity: Number(v.stockQuantity || 0),
+      })),
+    };
+
+    try {
+      const endpoint = editingProduct
+        ? `/api/admin/products/${editingProduct.id}`
+        : "/api/admin/products";
+      const method = editingProduct ? "PATCH" : "POST";
+
+      const response = await fetch(endpoint, {
+        method,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+
+      const json = (await response.json()) as {
+        data?: AdminProductRecord;
+        error?: { message?: string };
+      };
+
+      if (!response.ok || !json.data) {
+        setErrorMessage(json.error?.message ?? "Failed to save product.");
+        return;
+      }
+
+      if (editingProduct) {
+        setProducts((prev) =>
+          prev.map((item) => (item.id === json.data!.id ? json.data! : item)),
+        );
+        setStatusMessage(`Updated "${json.data.name}".`);
+      } else {
+        setProducts((prev) => [json.data!, ...prev]);
+        setStatusMessage(`Created "${json.data.name}".`);
+      }
+
+      setModalOpen(false);
+    } catch {
+      setErrorMessage("Network error while saving product.");
+    } finally {
+      setIsSaving(false);
+    }
+  }
+
+  async function handleConfirmDelete() {
+    if (!deleteTarget) return;
+    setIsDeleting(true);
+    setErrorMessage(null);
+    setStatusMessage(null);
+
+    try {
+      const response = await fetch(`/api/admin/products/${deleteTarget.id}`, {
+        method: "DELETE",
+      });
+      const json = (await response.json()) as {
+        error?: { message?: string };
+      };
+
+      if (!response.ok) {
+        setErrorMessage(json.error?.message ?? "Failed to delete product.");
+        return;
+      }
+
+      setProducts((prev) => prev.filter((p) => p.id !== deleteTarget.id));
+      setStatusMessage(`Deleted "${deleteTarget.name}".`);
+      setDeleteTarget(null);
+    } catch {
+      setErrorMessage("Network error while deleting product.");
+    } finally {
+      setIsDeleting(false);
+    }
+  }
+
+  return (
+    <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-10">
+      {/* Top Header */}
+      <div className="flex flex-col justify-between gap-4 border-b border-zinc-200 pb-6 sm:flex-row sm:items-end">
+        <div>
+          <p className="text-[11px] font-medium uppercase tracking-[0.18em] text-zinc-500">
+            Catalog Management
+          </p>
+          <h1 className="mt-1.5 text-2xl font-medium tracking-tight text-zinc-900 sm:text-3xl">
+            Storefront Inventory &amp; ETB Pricing
+          </h1>
+          <p className="mt-1 text-xs text-zinc-500">
+            Signed in as <span className="font-medium text-zinc-800">{adminEmail}</span>
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-3">
+          <Link
+            href="/products"
+            className="rounded-full border border-zinc-300 bg-white px-5 py-2.5 text-xs font-medium text-zinc-800 transition-colors hover:border-zinc-900"
+          >
+            View Storefront
+          </Link>
+          <button
+            type="button"
+            onClick={openCreateModal}
+            disabled={!dbConnected}
+            className="rounded-full bg-[#18181B] px-5 py-2.5 text-xs font-medium text-white transition-colors hover:bg-zinc-800 disabled:cursor-not-allowed disabled:bg-zinc-300"
+          >
+            + Add Product
+          </button>
+          <button
+            type="button"
+            onClick={handleSignOut}
+            className="rounded-full border border-zinc-200 px-4 py-2.5 text-xs font-medium text-zinc-600 transition-colors hover:border-zinc-900 hover:text-zinc-900"
+          >
+            Sign Out
+          </button>
+        </div>
+      </div>
+
+      {/* DB Offline Warning */}
+      {!dbConnected && dbErrorMessage && (
+        <div
+          role="alert"
+          className="mt-6 rounded-2xl border border-amber-200 bg-amber-50 p-5 text-xs leading-relaxed text-amber-900"
+        >
+          <p className="font-semibold">PostgreSQL Connection Required</p>
+          <p className="mt-1">{dbErrorMessage}</p>
+        </div>
+      )}
+
+      {statusMessage && (
+        <div
+          role="status"
+          className="mt-6 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-medium text-emerald-800"
+        >
+          {statusMessage}
+        </div>
+      )}
+
+      {errorMessage && !modalOpen && (
+        <div
+          role="alert"
+          className="mt-6 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs font-medium text-red-700"
+        >
+          {errorMessage}
+        </div>
+      )}
+
+      {/* Filter Toolbar */}
+      <div className="mt-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setCategoryFilter("all")}
+            className={`rounded-full px-4 py-1.5 text-xs font-medium transition-colors ${
+              categoryFilter === "all"
+                ? "bg-[#18181B] text-white"
+                : "border border-zinc-200 bg-white text-zinc-600 hover:border-zinc-400"
+            }`}
+          >
+            All ({products.length})
+          </button>
+          {CATEGORY_OPTIONS.map((cat) => (
+            <button
+              key={cat.slug}
+              type="button"
+              onClick={() => setCategoryFilter(cat.slug)}
+              className={`rounded-full px-4 py-1.5 text-xs font-medium transition-colors ${
+                categoryFilter === cat.slug
+                  ? "bg-[#18181B] text-white"
+                  : "border border-zinc-200 bg-white text-zinc-600 hover:border-zinc-400"
+              }`}
+            >
+              {cat.label}
+            </button>
+          ))}
+        </div>
+
+        <input
+          type="search"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="Search products..."
+          aria-label="Search admin products"
+          className="w-full rounded-full border border-zinc-200 bg-white px-4 py-2 text-xs text-zinc-900 placeholder:text-zinc-400 focus:border-zinc-900 focus:outline-none sm:w-64"
+        />
+      </div>
+
+      {/* Products Table */}
+      <div className="mt-6 overflow-hidden rounded-2xl border border-zinc-200 bg-white">
+        {filteredProducts.length === 0 ? (
+          <div className="px-6 py-16 text-center">
+            <p className="text-sm font-medium text-zinc-900">
+              {dbConnected
+                ? "No products match your filter."
+                : "Connect PostgreSQL to load and manage products."}
+            </p>
+            <p className="mt-1 text-xs text-zinc-500">
+              {dbConnected
+                ? "Add a new multi-category product in ETB or adjust your search."
+                : "Once PostgreSQL is running, run Prisma migrations and seed or add items here."}
+            </p>
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full border-collapse text-left text-xs">
+              <thead>
+                <tr className="border-b border-zinc-200 bg-zinc-50/70 text-[11px] font-medium uppercase tracking-[0.12em] text-zinc-500">
+                  <th className="px-5 py-3.5">Product</th>
+                  <th className="px-4 py-3.5">Category</th>
+                  <th className="px-4 py-3.5">Price (ETB)</th>
+                  <th className="px-4 py-3.5">Stock</th>
+                  <th className="px-4 py-3.5">Virtual Try-On</th>
+                  <th className="px-4 py-3.5">Status</th>
+                  <th className="px-5 py-3.5 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-zinc-100">
+                {filteredProducts.map((product) => (
+                  <tr key={product.id} className="hover:bg-zinc-50/60">
+                    <td className="px-5 py-4">
+                      <div className="flex items-center gap-3">
+                        <div className="relative h-12 w-10 shrink-0 overflow-hidden rounded-lg bg-zinc-100">
+                          <Image
+                            src={product.imageUrl}
+                            alt={product.name}
+                            fill
+                            sizes="40px"
+                            className="object-cover"
+                          />
+                        </div>
+                        <div>
+                          <Link
+                            href={`/products/${product.slug}`}
+                            className="font-medium text-zinc-900 hover:underline"
+                          >
+                            {product.name}
+                          </Link>
+                          <p className="text-[11px] text-zinc-400">
+                            /{product.slug} &bull; {product.variants.length}{" "}
+                            {product.variants.length === 1 ? "variant" : "variants"}
+                          </p>
+                        </div>
+                      </div>
+                    </td>
+                    <td className="px-4 py-4 text-zinc-700">
+                      {product.category.name}
+                    </td>
+                    <td className="px-4 py-4 font-semibold text-zinc-900">
+                      {formatPrice(Number(product.price), "ETB")}
+                    </td>
+                    <td className="px-4 py-4 text-zinc-700">
+                      {product.totalStock} units
+                    </td>
+                    <td className="px-4 py-4">
+                      <span
+                        className={`inline-flex rounded-full px-2.5 py-1 text-[11px] font-medium ${
+                          product.tryOnSupported
+                            ? "bg-zinc-900 text-white"
+                            : "bg-zinc-100 text-zinc-600"
+                        }`}
+                      >
+                        {product.tryOnSupported ? "Try-On Enabled" : "Standard"}
+                      </span>
+                    </td>
+                    <td className="px-4 py-4">
+                      <span
+                        className={`inline-flex rounded-full px-2.5 py-1 text-[11px] font-medium ${
+                          product.isActive
+                            ? "bg-emerald-50 text-emerald-700"
+                            : "bg-zinc-100 text-zinc-500"
+                        }`}
+                      >
+                        {product.isActive ? "Active" : "Hidden"}
+                      </span>
+                    </td>
+                    <td className="px-5 py-4 text-right">
+                      <div className="inline-flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => openEditModal(product)}
+                          className="rounded-full border border-zinc-200 px-3 py-1.5 text-[11px] font-medium text-zinc-700 hover:border-zinc-900 hover:text-zinc-900"
+                        >
+                          Edit
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setDeleteTarget(product)}
+                          className="rounded-full border border-red-200 px-3 py-1.5 text-[11px] font-medium text-red-600 hover:bg-red-50"
+                        >
+                          Delete
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+
+      {/* Add / Edit Modal */}
+      {modalOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="admin-product-modal-title"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+        >
+          <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-6 shadow-xl sm:p-8">
+            <div className="flex items-center justify-between border-b border-zinc-200 pb-4">
+              <h2
+                id="admin-product-modal-title"
+                className="text-lg font-medium text-zinc-900"
+              >
+                {editingProduct ? "Edit Product" : "Add New Product"}
+              </h2>
+              <button
+                type="button"
+                onClick={() => setModalOpen(false)}
+                className="rounded-full p-1.5 text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900"
+              >
+                ✕
+              </button>
+            </div>
+
+            {errorMessage && (
+              <div
+                role="alert"
+                className="mt-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-700"
+              >
+                {errorMessage}
+              </div>
+            )}
+
+            <form onSubmit={handleSaveProduct} className="mt-5 space-y-5">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div>
+                  <label className="block text-[11px] font-medium uppercase tracking-wider text-zinc-600">
+                    Product Name
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={form.name}
+                    onChange={(e) =>
+                      setForm((prev) => ({ ...prev, name: e.target.value }))
+                    }
+                    placeholder="e.g., Aether Phone 16 Pro"
+                    className="mt-1.5 w-full rounded-xl border border-zinc-200 px-3.5 py-2.5 text-sm focus:border-zinc-900 focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-medium uppercase tracking-wider text-zinc-600">
+                    Category
+                  </label>
+                  <select
+                    value={form.categorySlug}
+                    onChange={(e) => handleCategoryChangeInForm(e.target.value)}
+                    className="mt-1.5 w-full rounded-xl border border-zinc-200 bg-white px-3.5 py-2.5 text-sm focus:border-zinc-900 focus:outline-none"
+                  >
+                    {CATEGORY_OPTIONS.map((cat) => (
+                      <option key={cat.slug} value={cat.slug}>
+                        {cat.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-medium uppercase tracking-wider text-zinc-600">
+                    Price (ETB)
+                  </label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    min="1"
+                    required
+                    value={form.price}
+                    onChange={(e) =>
+                      setForm((prev) => ({ ...prev, price: e.target.value }))
+                    }
+                    placeholder="12500.00"
+                    className="mt-1.5 w-full rounded-xl border border-zinc-200 px-3.5 py-2.5 text-sm focus:border-zinc-900 focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-medium uppercase tracking-wider text-zinc-600">
+                    Compare-At Price (Optional)
+                  </label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    min="1"
+                    value={form.compareAtPrice}
+                    onChange={(e) =>
+                      setForm((prev) => ({
+                        ...prev,
+                        compareAtPrice: e.target.value,
+                      }))
+                    }
+                    placeholder="14500.00"
+                    className="mt-1.5 w-full rounded-xl border border-zinc-200 px-3.5 py-2.5 text-sm focus:border-zinc-900 focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-medium uppercase tracking-wider text-zinc-600">
+                  Image Path or URL
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={form.imageUrl}
+                  onChange={(e) =>
+                    setForm((prev) => ({ ...prev, imageUrl: e.target.value }))
+                  }
+                  placeholder="/images/solene-blazer.jpg"
+                  className="mt-1.5 w-full rounded-xl border border-zinc-200 px-3.5 py-2.5 text-sm focus:border-zinc-900 focus:outline-none"
+                />
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  {IMAGE_PRESETS.map((preset) => (
+                    <button
+                      key={preset.url}
+                      type="button"
+                      onClick={() =>
+                        setForm((prev) => ({ ...prev, imageUrl: preset.url }))
+                      }
+                      className="rounded-full border border-zinc-200 px-2.5 py-1 text-[10px] text-zinc-600 hover:border-zinc-900 hover:text-zinc-900"
+                    >
+                      {preset.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-medium uppercase tracking-wider text-zinc-600">
+                  Description
+                </label>
+                <textarea
+                  rows={3}
+                  required
+                  value={form.description}
+                  onChange={(e) =>
+                    setForm((prev) => ({ ...prev, description: e.target.value }))
+                  }
+                  className="mt-1.5 w-full rounded-xl border border-zinc-200 px-3.5 py-2.5 text-sm focus:border-zinc-900 focus:outline-none"
+                />
+              </div>
+
+              <div className="flex flex-wrap items-center gap-6 rounded-xl border border-zinc-200 bg-zinc-50/70 px-4 py-3">
+                <label className="flex items-center gap-2 text-xs font-medium text-zinc-800">
+                  <input
+                    type="checkbox"
+                    checked={form.tryOnSupported}
+                    onChange={(e) =>
+                      setForm((prev) => ({
+                        ...prev,
+                        tryOnSupported: e.target.checked,
+                      }))
+                    }
+                    className="h-4 w-4 rounded border-zinc-300"
+                  />
+                  Virtual Try-On Supported (Wearable Clothing)
+                </label>
+
+                <label className="flex items-center gap-2 text-xs font-medium text-zinc-800">
+                  <input
+                    type="checkbox"
+                    checked={form.isActive}
+                    onChange={(e) =>
+                      setForm((prev) => ({ ...prev, isActive: e.target.checked }))
+                    }
+                    className="h-4 w-4 rounded border-zinc-300"
+                  />
+                  Visible in Storefront
+                </label>
+              </div>
+
+              {/* Variants */}
+              <div>
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-medium uppercase tracking-wider text-zinc-600">
+                    Variants &amp; Stock
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setForm((prev) => ({
+                        ...prev,
+                        variants: [
+                          ...prev.variants,
+                          {
+                            size: "Standard",
+                            color: "Default",
+                            sku: "",
+                            stockQuantity: "10",
+                          },
+                        ],
+                      }))
+                    }
+                    className="text-xs font-medium text-zinc-900 underline underline-offset-4"
+                  >
+                    + Add Variant
+                  </button>
+                </div>
+
+                <div className="mt-2 space-y-2">
+                  {form.variants.map((variant, index) => (
+                    <div
+                      key={index}
+                      className="grid grid-cols-12 items-center gap-2"
+                    >
+                      <input
+                        type="text"
+                        placeholder="Size / Storage"
+                        value={variant.size}
+                        onChange={(e) =>
+                          setForm((prev) => ({
+                            ...prev,
+                            variants: prev.variants.map((v, idx) =>
+                              idx === index ? { ...v, size: e.target.value } : v,
+                            ),
+                          }))
+                        }
+                        className="col-span-4 rounded-lg border border-zinc-200 px-3 py-2 text-xs"
+                      />
+                      <input
+                        type="text"
+                        placeholder="Color / Finish"
+                        value={variant.color}
+                        onChange={(e) =>
+                          setForm((prev) => ({
+                            ...prev,
+                            variants: prev.variants.map((v, idx) =>
+                              idx === index ? { ...v, color: e.target.value } : v,
+                            ),
+                          }))
+                        }
+                        className="col-span-4 rounded-lg border border-zinc-200 px-3 py-2 text-xs"
+                      />
+                      <input
+                        type="number"
+                        min="0"
+                        placeholder="Stock"
+                        value={variant.stockQuantity}
+                        onChange={(e) =>
+                          setForm((prev) => ({
+                            ...prev,
+                            variants: prev.variants.map((v, idx) =>
+                              idx === index
+                                ? { ...v, stockQuantity: e.target.value }
+                                : v,
+                            ),
+                          }))
+                        }
+                        className="col-span-3 rounded-lg border border-zinc-200 px-3 py-2 text-xs"
+                      />
+                      <button
+                        type="button"
+                        disabled={form.variants.length <= 1}
+                        onClick={() =>
+                          setForm((prev) => ({
+                            ...prev,
+                            variants: prev.variants.filter(
+                              (_, idx) => idx !== index,
+                            ),
+                          }))
+                        }
+                        className="col-span-1 text-center text-xs text-zinc-400 hover:text-red-600 disabled:opacity-30"
+                        aria-label="Remove variant"
+                      >
+                        ✕
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <div className="flex justify-end gap-3 border-t border-zinc-200 pt-4">
+                <button
+                  type="button"
+                  onClick={() => setModalOpen(false)}
+                  className="rounded-full border border-zinc-200 px-5 py-2.5 text-xs font-medium text-zinc-700 hover:border-zinc-900"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={isSaving}
+                  className="rounded-full bg-[#18181B] px-6 py-2.5 text-xs font-medium text-white hover:bg-zinc-800 disabled:bg-zinc-400"
+                >
+                  {isSaving
+                    ? "Saving..."
+                    : editingProduct
+                      ? "Save Changes"
+                      : "Create Product"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Delete Confirmation Dialog */}
+      {deleteTarget && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="delete-product-title"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+        >
+          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl">
+            <h2
+              id="delete-product-title"
+              className="text-base font-medium text-zinc-900"
+            >
+              Delete Product
+            </h2>
+            <p className="mt-2 text-xs leading-relaxed text-zinc-600">
+              Are you sure you want to delete{" "}
+              <span className="font-semibold text-zinc-900">
+                {deleteTarget.name}
+              </span>
+              ? Its variants and images will be removed, while any historical
+              order snapshots remain preserved.
+            </p>
+            <div className="mt-6 flex justify-end gap-3">
+              <button
+                type="button"
+                onClick={() => setDeleteTarget(null)}
+                className="rounded-full border border-zinc-200 px-4 py-2 text-xs font-medium text-zinc-700 hover:border-zinc-900"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={isDeleting}
+                onClick={handleConfirmDelete}
+                className="rounded-full bg-red-600 px-5 py-2 text-xs font-medium text-white hover:bg-red-700 disabled:bg-red-300"
+              >
+                {isDeleting ? "Deleting..." : "Confirm Delete"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

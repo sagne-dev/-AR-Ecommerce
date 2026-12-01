@@ -1,9 +1,9 @@
 export type ProductCategorySlug =
-  | "jackets"
-  | "sweaters"
-  | "hoodies"
-  | "overcoats"
-  | "blazers";
+  | "clothing"
+  | "smartphones"
+  | "electronics"
+  | "audio"
+  | "accessories";
 
 export interface ProductColorOption {
   name: string;
@@ -27,7 +27,9 @@ export interface Product {
   gender: "women" | "men" | "unisex";
   price: number;
   compareAtPrice?: number;
-  currency: "USD";
+  currency: "ETB";
+  tryOnSupported: boolean;
+  specifications?: Record<string, string>;
   description: string;
   fit: string;
   fabric: string;

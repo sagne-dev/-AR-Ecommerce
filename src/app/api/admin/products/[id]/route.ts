@@ -1,0 +1,36 @@
+import { NextResponse } from "next/server";
+import { requireAdminSession } from "@/lib/admin-auth";
+import { handleApiError } from "@/server/errors/api-error";
+import {
+  deleteAdminProduct,
+  updateAdminProduct,
+} from "@/server/services/admin-product.service";
+
+interface RouteContext {
+  params: Promise<{ id: string }>;
+}
+
+export async function PATCH(request: Request, context: RouteContext) {
+  try {
+    await requireAdminSession();
+
+    const { id } = await context.params;
+    const body = (await request.json()) as unknown;
+    const updated = await updateAdminProduct(id, body);
+    return NextResponse.json({ data: updated }, { status: 200 });
+  } catch (error) {
+    return handleApiError(error);
+  }
+}
+
+export async function DELETE(_request: Request, context: RouteContext) {
+  try {
+    await requireAdminSession();
+
+    const { id } = await context.params;
+    const deleted = await deleteAdminProduct(id);
+    return NextResponse.json({ data: deleted }, { status: 200 });
+  } catch (error) {
+    return handleApiError(error);
+  }
+}

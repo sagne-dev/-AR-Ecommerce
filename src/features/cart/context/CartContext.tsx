@@ -42,7 +42,7 @@ const storedCartItemSchema = z.object({
   size: z.string().min(1),
   color: z.string().min(1),
   unitPrice: z.number().nonnegative(),
-  currency: z.literal("USD"),
+  currency: z.literal("ETB"),
   imageUrl: z.string().min(1),
   quantity: z.number().int().positive(),
 });

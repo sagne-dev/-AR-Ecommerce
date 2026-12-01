@@ -91,12 +91,17 @@ describe("product.service", () => {
           name: "Solene Blazer",
           slug: "solene-blazer",
           description: "Tailored linen blazer",
-          price: new Prisma.Decimal("199.00"),
+          price: new Prisma.Decimal("12500.00"),
+          compareAtPrice: null,
+          gender: "women",
+          tryOnSupported: true,
+          specifications: {},
           categoryId: OTHER_UUID,
           isActive: true,
           createdAt: new Date(),
           updatedAt: new Date(),
-          category: { id: OTHER_UUID, name: "Blazers", slug: "blazers" },
+          category: { id: OTHER_UUID, name: "Clothing", slug: "clothing" },
+          variants: [],
           assets: [],
         },
       ],
@@ -109,12 +114,16 @@ describe("product.service", () => {
         name: "Solene Blazer",
         slug: "solene-blazer",
         description: "Tailored linen blazer",
-        price: new Prisma.Decimal("199.00"),
+        price: new Prisma.Decimal("12500.00"),
+        compareAtPrice: null,
+        gender: "women",
+        tryOnSupported: true,
+        specifications: {},
         categoryId: OTHER_UUID,
         isActive: true,
         createdAt: new Date(),
         updatedAt: new Date(),
-        category: { id: OTHER_UUID, name: "Blazers", slug: "blazers" },
+        category: { id: OTHER_UUID, name: "Clothing", slug: "clothing" },
         variants: [],
         assets: [],
       };
@@ -124,7 +133,7 @@ describe("product.service", () => {
   it("returns paginated products", async () => {
     const res = await listProducts({ page: "1", limit: "12" }, mockRepo);
     expect(res.data).toHaveLength(1);
-    expect(res.data[0]?.price).toBe("199");
+    expect(res.data[0]?.price).toBe("12500");
     expect(res.pagination).toEqual({
       page: 1,
       limit: 12,
@@ -231,7 +240,7 @@ describe("cart.service and checkout.service", () => {
     ).toEqual({
       subtotal: "518.50",
       total: "518.50",
-      currency: "USD",
+      currency: "ETB",
     });
 
     const orderRepo: OrderRepositoryPort = {
@@ -241,7 +250,7 @@ describe("cart.service and checkout.service", () => {
         status: "PENDING" as const,
         subtotal: new Prisma.Decimal("199.00"),
         total: new Prisma.Decimal("199.00"),
-        currency: "USD",
+        currency: "ETB",
         createdAt: new Date(),
         updatedAt: new Date(),
         items: [

@@ -8,8 +8,17 @@ const serverEnvSchema = z.object({
   DATABASE_URL: z.string().min(1, "DATABASE_URL is required on the server"),
 });
 
+const adminEnvSchema = z.object({
+  ADMIN_EMAIL: z.string().email("ADMIN_EMAIL must be a valid email address"),
+  ADMIN_PASSWORD: z.string().min(8, "ADMIN_PASSWORD must be at least 8 characters"),
+  ADMIN_SESSION_SECRET: z
+    .string()
+    .min(32, "ADMIN_SESSION_SECRET must be at least 32 characters"),
+});
+
 export type PublicEnv = z.infer<typeof publicEnvSchema>;
 export type ServerEnv = z.infer<typeof serverEnvSchema>;
+export type AdminEnv = z.infer<typeof adminEnvSchema>;
 
 export function getPublicEnv(): PublicEnv {
   return publicEnvSchema.parse({
@@ -24,6 +33,18 @@ export function getServerEnv(): ServerEnv {
 
   return serverEnvSchema.parse({
     DATABASE_URL: process.env.DATABASE_URL,
+  });
+}
+
+export function getAdminEnv(): AdminEnv {
+  if (typeof window !== "undefined") {
+    throw new Error("getAdminEnv() must never be called in the browser.");
+  }
+
+  return adminEnvSchema.parse({
+    ADMIN_EMAIL: process.env.ADMIN_EMAIL,
+    ADMIN_PASSWORD: process.env.ADMIN_PASSWORD,
+    ADMIN_SESSION_SECRET: process.env.ADMIN_SESSION_SECRET,
   });
 }
 

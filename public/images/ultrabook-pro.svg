@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 1000" fill="none">
+  <rect width="800" height="1000" fill="#F4F4F5"/>
+  <rect x="160" y="260" width="480" height="320" rx="20" fill="#18181B"/>
+  <rect x="180" y="280" width="440" height="280" rx="10" fill="#27272A"/>
+  <path d="M115 600H685L720 645C724 651 720 660 712 660H88C80 660 76 651 80 645L115 600Z" fill="#D4D4D8"/>
+  <rect x="340" y="614" width="120" height="10" rx="5" fill="#A1A1AA"/>
+  <text x="400" y="855" text-anchor="middle" fill="#52525B" font-family="system-ui, sans-serif" font-size="20" letter-spacing="6">ELECTRONICS</text>
+</svg>

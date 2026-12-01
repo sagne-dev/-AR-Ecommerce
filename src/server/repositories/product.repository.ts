@@ -47,6 +47,17 @@ export async function findProducts(query: ProductListQuery) {
             slug: true,
           },
         },
+        variants: {
+          where: { isActive: true },
+          orderBy: [{ size: "asc" }, { color: "asc" }],
+          select: {
+            id: true,
+            size: true,
+            color: true,
+            sku: true,
+            stockQuantity: true,
+          },
+        },
         assets: {
           orderBy: [{ isPrimary: "desc" }, { createdAt: "asc" }],
           select: {

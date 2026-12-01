@@ -30,33 +30,39 @@ model Category {
 }
 
 model Product {
-  id          String           @id @default(uuid()) @db.Uuid
-  name        String
-  slug        String           @unique
-  description String
-  price       Decimal          @db.Decimal(10, 2)
-  categoryId  String           @db.Uuid
-  category    Category         @relation(fields: [categoryId], references: [id])
-  isActive    Boolean          @default(true)
-  variants    ProductVariant[]
-  assets      ProductAsset[]
-  createdAt   DateTime         @default(now())
-  updatedAt   DateTime         @updatedAt
+  id             String           @id @default(uuid()) @db.Uuid
+  name           String
+  slug           String           @unique
+  description    String
+  price          Decimal          @db.Decimal(10, 2)
+  compareAtPrice Decimal?         @db.Decimal(10, 2)
+  gender         String?
+  tryOnSupported Boolean          @default(true)
+  specifications Json?
+  categoryId     String           @db.Uuid
+  category       Category         @relation(fields: [categoryId], references: [id])
+  isActive       Boolean          @default(true)
+  variants       ProductVariant[]
+  assets         ProductAsset[]
+  orderItems     OrderItem[]
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
 
   @@index([categoryId])
   @@index([isActive])
 }
 
 model ProductVariant {
-  id            String     @id @default(uuid()) @db.Uuid
-  productId     String     @db.Uuid
-  product       Product    @relation(fields: [productId], references: [id], onDelete: Cascade)
+  id            String      @id @default(uuid()) @db.Uuid
+  productId     String      @db.Uuid
+  product       Product     @relation(fields: [productId], references: [id], onDelete: Cascade)
   size          String?
   color         String?
-  sku           String     @unique
-  stockQuantity Int        @default(0)
-  isActive      Boolean    @default(true)
+  sku           String      @unique
+  stockQuantity Int         @default(0)
+  isActive      Boolean     @default(true)
   cartItems     CartItem[]
+  orderItems    OrderItem[]
 
   @@index([productId])
 }
@@ -88,7 +94,7 @@ model CartItem {
   cartId           String         @db.Uuid
   cart             Cart           @relation(fields: [cartId], references: [id], onDelete: Cascade)
   productVariantId String         @db.Uuid
-  productVariant   ProductVariant @relation(fields: [productVariantId], references: [id])
+  productVariant   ProductVariant @relation(fields: [productVariantId], references: [id], onDelete: Cascade)
   quantity         Int
   createdAt        DateTime       @default(now())
   updatedAt        DateTime       @updatedAt
@@ -103,22 +109,24 @@ model Order {
   status    OrderStatus @default(PENDING)
   subtotal  Decimal     @db.Decimal(10, 2)
   total     Decimal     @db.Decimal(10, 2)
-  currency  String      @default("USD")
+  currency  String      @default("ETB")
   items     OrderItem[]
   createdAt DateTime    @default(now())
   updatedAt DateTime    @updatedAt
 }
 
 model OrderItem {
-  id               String   @id @default(uuid()) @db.Uuid
-  orderId          String   @db.Uuid
-  order            Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  productId        String   @db.Uuid
-  productVariantId String?  @db.Uuid
+  id               String          @id @default(uuid()) @db.Uuid
+  orderId          String          @db.Uuid
+  order            Order           @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  productId        String?         @db.Uuid
+  product          Product?        @relation(fields: [productId], references: [id], onDelete: SetNull)
+  productVariantId String?         @db.Uuid
+  productVariant   ProductVariant? @relation(fields: [productVariantId], references: [id], onDelete: SetNull)
   productName      String
   selectedSize     String?
   selectedColor    String?
-  unitPrice        Decimal  @db.Decimal(10, 2)
+  unitPrice        Decimal         @db.Decimal(10, 2)
   quantity         Int
 
   @@index([orderId])

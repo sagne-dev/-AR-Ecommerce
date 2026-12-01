@@ -8,7 +8,7 @@ export interface OrderRepositoryPort {
 
 export function calculateAuthoritativeTotals(
   items: Array<{ unitPrice: number | string; quantity: number }>,
-): { subtotal: string; total: string; currency: "USD" } {
+): { subtotal: string; total: string; currency: "ETB" } {
   const subtotalCents = items.reduce((sum, item) => {
     const unitCents = Math.round(Number(item.unitPrice) * 100);
     return sum + unitCents * item.quantity;
@@ -18,7 +18,7 @@ export function calculateAuthoritativeTotals(
   return {
     subtotal: formatted,
     total: formatted,
-    currency: "USD",
+    currency: "ETB",
   };
 }
 

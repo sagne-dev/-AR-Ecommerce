@@ -90,15 +90,17 @@ export function ProductCard({ product }: ProductCardProps) {
           )}
         </div>
 
-        <TryOnButton
-          product={{
-            slug: product.slug,
-            name: product.name,
-            imageUrl: primaryImage,
-            categoryLabel: product.categoryLabel,
-          }}
-          variant="card"
-        />
+        {product.tryOnSupported && (
+          <TryOnButton
+            product={{
+              slug: product.slug,
+              name: product.name,
+              imageUrl: primaryImage,
+              categoryLabel: product.categoryLabel,
+            }}
+            variant="card"
+          />
+        )}
       </div>
     </article>
   );

@@ -13,15 +13,17 @@ interface ProductCatalogClientProps {
   initialCategory?: ProductCategorySlug | "all";
   initialGender?: "women" | "men" | "all";
   initialSearch?: string;
+  initialProducts?: Product[];
+  catalogSource?: "database" | "mock";
 }
 
 const CATEGORY_TABS: Array<{ label: string; value: ProductCategorySlug | "all" }> = [
   { label: "All", value: "all" },
-  { label: "Jackets", value: "jackets" },
-  { label: "Sweaters", value: "sweaters" },
-  { label: "Hoodies", value: "hoodies" },
-  { label: "Overcoats", value: "overcoats" },
-  { label: "Blazers", value: "blazers" },
+  { label: "Clothing", value: "clothing" },
+  { label: "Smartphones", value: "smartphones" },
+  { label: "Electronics", value: "electronics" },
+  { label: "Audio", value: "audio" },
+  { label: "Accessories", value: "accessories" },
 ];
 
 const SIZE_OPTIONS = ["", "XS", "S", "M", "L", "XL", "XXL"];
@@ -30,6 +32,8 @@ export function ProductCatalogClient({
   initialCategory = "all",
   initialGender = "all",
   initialSearch = "",
+  initialProducts,
+  catalogSource = "mock",
 }: ProductCatalogClientProps) {
   const [category, setCategory] = useState<ProductCategorySlug | "all">(
     initialCategory,
@@ -40,7 +44,9 @@ export function ProductCatalogClient({
   const [sort, setSort] = useState<"relevance" | "price-asc" | "price-desc">(
     "relevance",
   );
-  const [apiProducts, setApiProducts] = useState<Product[] | null>(null);
+  const [apiProducts, setApiProducts] = useState<Product[] | null>(
+    initialProducts ?? null,
+  );
 
   useEffect(() => {
     const controller = new AbortController();
@@ -61,7 +67,7 @@ export function ProductCatalogClient({
     )
       .then((res) => {
         if (res.data.length === 0) {
-          setApiProducts(null);
+          setApiProducts(catalogSource === "database" ? [] : null);
           return;
         }
         const mapped: Product[] = res.data.map((apiItem) => {
@@ -71,34 +77,69 @@ export function ProductCatalogClient({
             slug: apiItem.slug,
             name: apiItem.name,
             category:
-              (apiItem.category.slug as ProductCategorySlug) ?? "jackets",
+              (apiItem.category.slug as ProductCategorySlug) ?? "clothing",
             categoryLabel: apiItem.category.name,
-            gender: fallback?.gender ?? "unisex",
+            gender:
+              apiItem.gender === "women" || apiItem.gender === "men"
+                ? apiItem.gender
+                : (fallback?.gender ?? "unisex"),
             price: Number(apiItem.price),
-            compareAtPrice: fallback?.compareAtPrice,
-            currency: "USD",
+            compareAtPrice: apiItem.compareAtPrice
+              ? Number(apiItem.compareAtPrice)
+              : fallback?.compareAtPrice,
+            currency: "ETB",
+            tryOnSupported:
+              apiItem.tryOnSupported ?? fallback?.tryOnSupported ?? true,
+            specifications:
+              apiItem.specifications ?? fallback?.specifications,
             description: apiItem.description,
-            fit: fallback?.fit ?? "Regular fit.",
-            fabric: fallback?.fabric ?? "Premium natural fibers.",
-            care: fallback?.care ?? "Follow garment care label.",
+            fit: apiItem.specifications?.Fit ?? fallback?.fit ?? "Regular fit.",
+            fabric:
+              apiItem.specifications?.Material ??
+              fallback?.fabric ??
+              "Premium natural fibers.",
+            care:
+              apiItem.specifications?.Care ??
+              fallback?.care ??
+              "Follow product care label.",
             featured: fallback?.featured ?? true,
             images:
               apiItem.assets.length > 0
                 ? apiItem.assets.map((a) => a.url)
                 : (fallback?.images ?? ["/images/solene-blazer.jpg"]),
             colors: fallback?.colors ?? [{ name: "Default", hex: "#18181B" }],
-            sizes: fallback?.sizes ?? ["S", "M", "L"],
-            variants: fallback?.variants ?? [],
+            sizes:
+              apiItem.variants && apiItem.variants.length > 0
+                ? Array.from(
+                    new Set(
+                      apiItem.variants
+                        .map((v) => v.size ?? "Standard")
+                        .filter(Boolean),
+                    ),
+                  )
+                : (fallback?.sizes ?? ["Standard"]),
+            variants:
+              apiItem.variants && apiItem.variants.length > 0
+                ? apiItem.variants.map((v) => ({
+                    id: v.id,
+                    size: v.size ?? "Standard",
+                    color: v.color ?? "Default",
+                    sku: v.sku,
+                    stockQuantity: v.stockQuantity,
+                  }))
+                : (fallback?.variants ?? []),
           };
         });
         setApiProducts(mapped);
       })
       .catch(() => {
-        setApiProducts(null);
+        if (catalogSource !== "database") {
+          setApiProducts(null);
+        }
       });
 
     return () => controller.abort();
-  }, [category, search, sort]);
+  }, [catalogSource, category, search, sort]);
 
   const filteredProducts = useMemo(() => {
     if (apiProducts && gender === "all" && !selectedSize) {
@@ -110,8 +151,9 @@ export function ProductCatalogClient({
       search,
       size: selectedSize,
       sort,
+      products: apiProducts ?? (catalogSource === "database" ? [] : MOCK_PRODUCTS),
     });
-  }, [apiProducts, category, gender, search, selectedSize, sort]);
+  }, [apiProducts, catalogSource, category, gender, search, selectedSize, sort]);
 
   const hasActiveFilters =
     category !== "all" ||
