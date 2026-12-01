@@ -96,7 +96,7 @@ describe("tryOnRequestSchema and generateGeminiTryOn (node server env)", () => {
     expect(parsedBody.contents[0]?.parts[1]?.inlineData?.data).toBeTruthy();
     expect(parsedBody.contents[0]?.parts[2]?.inlineData?.data).toBeTruthy();
 
-    expect(result.model).toBe("gemini-3.1-flash-image");
+    expect(result.model).toBe(GEMINI_TRYON_MODEL);
     expect(result.generatedImageDataUrl).toBe(
       "data:image/png;base64,GENERATED_BASE64",
     );

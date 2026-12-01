@@ -2,6 +2,9 @@ import { NextRequest, NextResponse } from "next/server";
 import { ApiError, handleApiError } from "@/server/errors/api-error";
 import { generateGeminiTryOn } from "@/server/services/try-on.service";
 
+// The try-on service reads local product images and must run in the Node runtime.
+export const runtime = "nodejs";
+
 export async function POST(request: NextRequest) {
   try {
     let body: unknown;

@@ -20,7 +20,9 @@ The application combines a modern shopping experience with browser-based compute
 - Checkout interface.
 
 ### Virtual Try-On
-- Planned for replacement with a Gemini image-based Virtual Try-On widget.
+- Gemini image-based Virtual Try-On widget using an uploaded or locally captured customer photo.
+- Camera frames are processed locally; no photo is uploaded until the user accepts a captured/uploaded photo and starts try-on generation.
+- Requires a server-only `GEMINI_API_KEY`; the default model is `gemini-2.5-flash-image` and can be overridden with `GEMINI_TRYON_MODEL`.
 
 ## Technology Stack
 

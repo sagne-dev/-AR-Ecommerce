@@ -65,10 +65,41 @@ export function WebcamCaptureModal({
         }
 
         streamRef.current = stream;
-        if (videoRef.current) {
-          videoRef.current.srcObject = stream;
-          await videoRef.current.play();
+        const video = videoRef.current;
+        if (!video) {
+          for (const track of stream.getTracks()) {
+            track.stop();
+          }
+          setStatus("error");
+          setErrorMessage("The camera preview could not be initialized.");
+          return;
         }
+
+        video.srcObject = stream;
+        // Wait for metadata before enabling capture. Without this, some browsers
+        // report zero videoWidth/videoHeight immediately after play() resolves.
+        if (video.readyState < HTMLMediaElement.HAVE_METADATA) {
+          await new Promise<void>((resolve, reject) => {
+            const handleMetadata = () => {
+              cleanup();
+              resolve();
+            };
+            const handleError = () => {
+              cleanup();
+              reject(new Error("Camera preview metadata could not be loaded."));
+            };
+            const cleanup = () => {
+              video.removeEventListener("loadedmetadata", handleMetadata);
+              video.removeEventListener("error", handleError);
+            };
+            video.addEventListener("loadedmetadata", handleMetadata, {
+              once: true,
+            });
+            video.addEventListener("error", handleError, { once: true });
+          });
+        }
+        await video.play();
+        if (cancelled) return;
         setStatus("ready");
       } catch (err) {
         if (cancelled) return;

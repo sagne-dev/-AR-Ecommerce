@@ -68,7 +68,7 @@ describe("VirtualTryOnProvider persistence, consecutive products, and duplicate 
       return new Response(
         JSON.stringify({
           data: {
-            model: "gemini-3.1-flash-image",
+            model: "gemini-2.5-flash-image",
             productSlug: body.productSlug,
             productName: body.productSlug,
             generatedImageDataUrl: generated,

@@ -5,7 +5,11 @@ import { getGeminiApiKey, getGeminiKeyDiagnostics } from "@/lib/env";
 import { ApiError } from "@/server/errors/api-error";
 import { tryOnRequestSchema } from "@/server/validators/try-on.validator";
 
-export const GEMINI_TRYON_MODEL = "gemini-3.1-flash-image";
+// Gemini's image-generation model must support both image inputs and image outputs.
+// Keep this server-side so the provider model can be changed without shipping a
+// new browser bundle when Google retires or renames a preview model.
+export const GEMINI_TRYON_MODEL =
+  process.env.GEMINI_TRYON_MODEL?.trim() || "gemini-2.5-flash-image";
 const GEMINI_TIMEOUT_MS = 45_000;
 
 const VIRTUAL_TRYON_INSTRUCTION = [
@@ -188,7 +192,7 @@ export async function generateGeminiTryOn(
     throw new ApiError(
       "CONFLICT",
       isQuotaZero
-        ? "Gemini API quota for gemini-3.1-flash-image is exhausted or requires billing enabled on your Google AI Studio project."
+        ? `Gemini API quota for ${GEMINI_TRYON_MODEL} is exhausted or requires billing enabled on your Google AI Studio project.`
         : "Virtual Try-On is temporarily rate-limited. Please wait a moment and retry.",
       429,
     );
