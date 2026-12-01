@@ -1,3 +1,5 @@
+import fs from "node:fs";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   CATEGORIES,
@@ -65,6 +67,15 @@ describe("mock-products helpers", () => {
         items.every(
           (p) => p.tryOnSupported === wearableCategories.has(category.slug),
         ),
+      ).toBe(true);
+    }
+
+    const primaryImages = MOCK_PRODUCTS.map((p) => p.images[0]);
+    expect(new Set(primaryImages).size).toBe(MOCK_PRODUCTS.length);
+    for (const img of primaryImages) {
+      expect(img).toBeTruthy();
+      expect(
+        fs.existsSync(path.join(process.cwd(), "public", img!)),
       ).toBe(true);
     }
   });

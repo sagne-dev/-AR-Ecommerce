@@ -119,7 +119,7 @@ function expandSection(
         ? "Follow care label instructions."
         : "1-year manufacturer hardware warranty.",
       featured: Boolean(item.featured),
-      images: [item.image, ...(item.extraImages ?? [])],
+      images: [`/images/catalog/${item.slug}.jpg`],
       colors: makeColorOptions(item.colors),
       sizes: item.sizes,
       variants: buildVariants(
