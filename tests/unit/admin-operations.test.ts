@@ -6,6 +6,8 @@ import { PATCH as patchOrderRoute } from "@/app/api/admin/orders/[id]/route";
 import { GET as getOverviewRoute } from "@/app/api/admin/overview/route";
 import { GET as getPaymentsRoute } from "@/app/api/admin/payments/route";
 import { PATCH as patchPaymentRoute } from "@/app/api/admin/payments/[id]/route";
+import { POST as postUploadRoute } from "@/app/api/admin/upload/route";
+import { getCategoryFormProfile } from "@/features/admin/config/category-fields";
 import {
   computeAdminOverview,
   updateAdminOrderStatus,
@@ -49,6 +51,38 @@ describe("Admin operations authorization", () => {
       ).status,
     ).toBe(401);
     expect((await getCustomersRoute()).status).toBe(401);
+    expect(
+      (
+        await postUploadRoute(
+          new Request("http://localhost:3000/api/admin/upload", {
+            method: "POST",
+          }),
+        )
+      ).status,
+    ).toBe(401);
+  });
+});
+
+describe("Dynamic category form profiles", () => {
+  it("provides category-specific required fields and tryOn defaults", () => {
+    const phoneProfile = getCategoryFormProfile("smartphones");
+    expect(phoneProfile.tryOnDefault).toBe(false);
+    expect(phoneProfile.fields.map((f) => f.key)).toEqual([
+      "Brand",
+      "Display",
+      "Chipset",
+      "Camera",
+      "Battery",
+    ]);
+
+    const jacketProfile = getCategoryFormProfile("jackets");
+    expect(jacketProfile.tryOnDefault).toBe(true);
+    expect(jacketProfile.fields.map((f) => f.key)).toEqual([
+      "Brand",
+      "Material",
+      "Fit",
+      "Care",
+    ]);
   });
 });
 

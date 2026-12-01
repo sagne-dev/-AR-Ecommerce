@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState, type FormEvent } from "react";
 import { formatPrice } from "@/lib/format";
+import { getCategoryFormProfile } from "@/features/admin/config/category-fields";
 import type { AdminOverviewData } from "@/server/services/admin-operations.service";
 import { AdminOverviewPanel } from "./AdminOverviewPanel";
 import {
@@ -72,8 +73,6 @@ const CATEGORY_OPTIONS = [
   { slug: "accessories", label: "Accessories" },
 ] as const;
 
-const WEARABLE_CATEGORIES = new Set(["clothing", "jackets", "hoodies"]);
-
 const IMAGE_PRESETS = [
   { label: "Clothing — Blazer", url: "/images/solene-blazer.jpg" },
   { label: "Clothing — Hoodie", url: "/images/charcoal-hoodie.jpg" },
@@ -111,35 +110,50 @@ interface ProductFormState {
   specs: SpecDraft[];
 }
 
-function buildEmptyForm(categorySlug = "clothing"): ProductFormState {
-  const isClothing = categorySlug === "clothing";
+function buildSpecsForCategory(
+  categorySlug: string,
+  existing: Record<string, string> = {},
+): SpecDraft[] {
+  const profile = getCategoryFormProfile(categorySlug);
+  const profileKeys = new Set(profile.fields.map((f) => f.key));
+  const requiredRows: SpecDraft[] = profile.fields.map((field) => ({
+    key: field.key,
+    value: existing[field.key] ?? "",
+  }));
+  const extraRows: SpecDraft[] = Object.entries(existing)
+    .filter(([key]) => !profileKeys.has(key))
+    .map(([key, value]) => ({ key, value }));
+  return [...requiredRows, ...extraRows];
+}
+
+function buildEmptyForm(categorySlug = "jackets"): ProductFormState {
+  const profile = getCategoryFormProfile(categorySlug);
   return {
     name: "",
     categorySlug,
     price: "",
     compareAtPrice: "",
     gender: "unisex",
-    tryOnSupported: isClothing,
+    tryOnSupported: profile.tryOnDefault,
     isActive: true,
-    imageUrl: isClothing
-      ? "/images/solene-blazer.jpg"
-      : "/images/smartphone-pro.svg",
+    imageUrl: profile.defaultImage,
     description: "",
     variants: [
       {
-        size: isClothing ? "M" : "256GB",
-        color: isClothing ? "Beige" : "Obsidian",
+        size: profile.tryOnDefault ? "M" : profile.variantSizePlaceholder.split(" / ")[0] ?? "Standard",
+        color: profile.variantColorPlaceholder.split(" / ")[0] ?? "Default",
         sku: "",
         stockQuantity: "10",
       },
     ],
-    specs: [{ key: "Warranty / Care", value: "" }],
+    specs: buildSpecsForCategory(categorySlug),
   };
 }
 
 function productToFormState(product: AdminProductRecord): ProductFormState {
-  const specs = Object.entries(product.specifications ?? {}).map(
-    ([key, value]) => ({ key, value }),
+  const specs = buildSpecsForCategory(
+    product.category.slug,
+    product.specifications ?? {},
   );
   return {
     name: product.name,
@@ -196,6 +210,7 @@ export function AdminDashboardClient({
     useState<AdminProductRecord | null>(null);
   const [form, setForm] = useState<ProductFormState>(() => buildEmptyForm());
   const [isSaving, setIsSaving] = useState(false);
+  const [isUploadingImage, setIsUploadingImage] = useState(false);
 
   const [deleteTarget, setDeleteTarget] = useState<AdminProductRecord | null>(
     null,
@@ -241,13 +256,49 @@ export function AdminDashboardClient({
   }
 
   function handleCategoryChangeInForm(nextSlug: string) {
-    setForm((prev) => ({
-      ...prev,
-      categorySlug: nextSlug,
-      tryOnSupported: editingProduct
-        ? prev.tryOnSupported
-        : WEARABLE_CATEGORIES.has(nextSlug),
-    }));
+    const nextProfile = getCategoryFormProfile(nextSlug);
+    setForm((prev) => {
+      const existingMap: Record<string, string> = {};
+      for (const s of prev.specs) {
+        if (s.key && s.value.trim()) existingMap[s.key] = s.value;
+      }
+      return {
+        ...prev,
+        categorySlug: nextSlug,
+        tryOnSupported: editingProduct
+          ? prev.tryOnSupported
+          : nextProfile.tryOnDefault,
+        imageUrl: editingProduct ? prev.imageUrl : nextProfile.defaultImage,
+        specs: buildSpecsForCategory(nextSlug, existingMap),
+      };
+    });
+  }
+
+  async function handleImageUpload(file: File | undefined) {
+    if (!file) return;
+    setIsUploadingImage(true);
+    setErrorMessage(null);
+    try {
+      const body = new FormData();
+      body.append("file", file);
+      const response = await fetch("/api/admin/upload", {
+        method: "POST",
+        body,
+      });
+      const json = (await response.json()) as {
+        data?: { url: string };
+        error?: { message?: string };
+      };
+      if (!response.ok || !json.data?.url) {
+        setErrorMessage(json.error?.message ?? "Failed to upload image.");
+        return;
+      }
+      setForm((prev) => ({ ...prev, imageUrl: json.data!.url }));
+    } catch {
+      setErrorMessage("Network error while uploading image.");
+    } finally {
+      setIsUploadingImage(false);
+    }
   }
 
   async function handleSaveProduct(event: FormEvent<HTMLFormElement>) {
@@ -310,13 +361,19 @@ export function AdminDashboardClient({
         setProducts((prev) =>
           prev.map((item) => (item.id === json.data!.id ? json.data! : item)),
         );
-        setStatusMessage(`Updated "${json.data.name}".`);
+        setStatusMessage(`Updated "${json.data.name}" and published to website.`);
       } else {
         setProducts((prev) => [json.data!, ...prev]);
-        setStatusMessage(`Created "${json.data.name}".`);
+        setOverview((prev) => ({
+          ...prev,
+          totalProducts: prev.totalProducts + 1,
+        }));
+        setActiveTab("products");
+        setStatusMessage(`Published "${json.data.name}" to the website.`);
       }
 
       setModalOpen(false);
+      router.refresh();
     } catch {
       setErrorMessage("Network error while saving product.");
     } finally {
@@ -373,10 +430,9 @@ export function AdminDashboardClient({
           <button
             type="button"
             onClick={openCreateModal}
-            disabled={!dbConnected}
-            className="rounded-full bg-[#18181B] px-5 py-2.5 text-xs font-medium text-white transition-colors hover:bg-zinc-800 disabled:cursor-not-allowed disabled:bg-zinc-300"
+            className="rounded-full bg-[#18181B] px-5 py-2.5 text-xs font-medium text-white transition-colors hover:bg-zinc-800"
           >
-            + Add Product
+            + Add Item
           </button>
           <button
             type="button"
@@ -671,7 +727,7 @@ export function AdminDashboardClient({
                 id="admin-product-modal-title"
                 className="text-lg font-medium text-zinc-900"
               >
-                {editingProduct ? "Edit Product" : "Add New Product"}
+                {editingProduct ? "Edit Item" : "Add New Item"}
               </h2>
               <button
                 type="button"
@@ -765,21 +821,50 @@ export function AdminDashboardClient({
                 </div>
               </div>
 
-              <div>
+              {/* Image Upload & Preview */}
+              <div className="rounded-xl border border-zinc-200 bg-zinc-50/50 p-4">
                 <label className="block text-[11px] font-medium uppercase tracking-wider text-zinc-600">
-                  Image Path or URL
+                  Item Image (Upload or Path/URL)
                 </label>
-                <input
-                  type="text"
-                  required
-                  value={form.imageUrl}
-                  onChange={(e) =>
-                    setForm((prev) => ({ ...prev, imageUrl: e.target.value }))
-                  }
-                  placeholder="/images/solene-blazer.jpg"
-                  className="mt-1.5 w-full rounded-xl border border-zinc-200 px-3.5 py-2.5 text-sm focus:border-zinc-900 focus:outline-none"
-                />
-                <div className="mt-2 flex flex-wrap gap-1.5">
+                <div className="mt-2 flex flex-col gap-4 sm:flex-row sm:items-center">
+                  <div className="relative h-24 w-20 shrink-0 overflow-hidden rounded-xl border border-zinc-200 bg-white">
+                    <Image
+                      src={form.imageUrl || "/images/solene-blazer.jpg"}
+                      alt="Item preview"
+                      fill
+                      sizes="80px"
+                      className="object-cover"
+                    />
+                  </div>
+                  <div className="flex-1 space-y-2">
+                    <label className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-zinc-300 bg-white px-4 py-2 text-xs font-medium text-zinc-800 transition-colors hover:border-zinc-900">
+                      <span>
+                        {isUploadingImage ? "Uploading..." : "Upload Image"}
+                      </span>
+                      <input
+                        type="file"
+                        accept="image/jpeg,image/png,image/webp"
+                        disabled={isUploadingImage}
+                        onChange={(e) => {
+                          void handleImageUpload(e.target.files?.[0]);
+                          e.target.value = "";
+                        }}
+                        className="sr-only"
+                      />
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={form.imageUrl}
+                      onChange={(e) =>
+                        setForm((prev) => ({ ...prev, imageUrl: e.target.value }))
+                      }
+                      placeholder="/images/uploads/item.jpg or https://..."
+                      className="w-full rounded-xl border border-zinc-200 bg-white px-3.5 py-2 text-xs focus:border-zinc-900 focus:outline-none"
+                    />
+                  </div>
+                </div>
+                <div className="mt-2.5 flex flex-wrap gap-1.5">
                   {IMAGE_PRESETS.map((preset) => (
                     <button
                       key={preset.url}
@@ -787,11 +872,61 @@ export function AdminDashboardClient({
                       onClick={() =>
                         setForm((prev) => ({ ...prev, imageUrl: preset.url }))
                       }
-                      className="rounded-full border border-zinc-200 px-2.5 py-1 text-[10px] text-zinc-600 hover:border-zinc-900 hover:text-zinc-900"
+                      className="rounded-full border border-zinc-200 bg-white px-2.5 py-1 text-[10px] text-zinc-600 hover:border-zinc-900 hover:text-zinc-900"
                     >
                       {preset.label}
                     </button>
                   ))}
+                </div>
+              </div>
+
+              {/* Dynamic Category-Specific Required Details */}
+              <div className="rounded-xl border border-zinc-200 bg-white p-4">
+                <p className="text-[11px] font-medium uppercase tracking-wider text-zinc-600">
+                  {getCategoryFormProfile(form.categorySlug).label} Details
+                </p>
+                <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  {getCategoryFormProfile(form.categorySlug).fields.map(
+                    (field) => {
+                      const currentVal =
+                        form.specs.find((s) => s.key === field.key)?.value ?? "";
+                      return (
+                        <div key={field.key}>
+                          <label className="block text-[11px] font-medium text-zinc-700">
+                            {field.label}
+                            {field.required ? " *" : ""}
+                          </label>
+                          <input
+                            type="text"
+                            required={field.required}
+                            value={currentVal}
+                            onChange={(e) =>
+                              setForm((prev) => {
+                                const exists = prev.specs.some(
+                                  (s) => s.key === field.key,
+                                );
+                                return {
+                                  ...prev,
+                                  specs: exists
+                                    ? prev.specs.map((s) =>
+                                        s.key === field.key
+                                          ? { ...s, value: e.target.value }
+                                          : s,
+                                      )
+                                    : [
+                                        ...prev.specs,
+                                        { key: field.key, value: e.target.value },
+                                      ],
+                                };
+                              })
+                            }
+                            placeholder={field.placeholder}
+                            className="mt-1 w-full rounded-xl border border-zinc-200 px-3 py-2 text-xs focus:border-zinc-900 focus:outline-none"
+                          />
+                        </div>
+                      );
+                    },
+                  )}
                 </div>
               </div>
 
@@ -875,7 +1010,10 @@ export function AdminDashboardClient({
                     >
                       <input
                         type="text"
-                        placeholder="Size / Storage"
+                        placeholder={
+                          getCategoryFormProfile(form.categorySlug)
+                            .variantSizePlaceholder
+                        }
                         value={variant.size}
                         onChange={(e) =>
                           setForm((prev) => ({
@@ -953,10 +1091,10 @@ export function AdminDashboardClient({
                   className="rounded-full bg-[#18181B] px-6 py-2.5 text-xs font-medium text-white hover:bg-zinc-800 disabled:bg-zinc-400"
                 >
                   {isSaving
-                    ? "Saving..."
+                    ? "Publishing..."
                     : editingProduct
                       ? "Save Changes"
-                      : "Create Product"}
+                      : "Save & Publish Item"}
                 </button>
               </div>
             </form>
