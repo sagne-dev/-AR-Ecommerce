@@ -21,13 +21,13 @@ describe("mock-products helpers", () => {
   });
 
   it("finds a product by slug and checks tryOnSupported", () => {
-    const blazer = getProductBySlug("solene-blazer");
+    const blazer = getProductBySlug("everlane-dream-blazer");
     expect(blazer).toBeDefined();
-    expect(blazer?.name).toBe("Solene Linen Blazer");
+    expect(blazer?.name).toBe("Everlane The Dream Blazer");
     expect(blazer?.tryOnSupported).toBe(true);
     expect(blazer?.currency).toBe("ETB");
 
-    const phone = getProductBySlug("aether-phone-16-pro");
+    const phone = getProductBySlug("apple-iphone-16-pro");
     expect(phone).toBeDefined();
     expect(phone?.category).toBe("smartphones");
     expect(phone?.tryOnSupported).toBe(false);
@@ -38,8 +38,8 @@ describe("mock-products helpers", () => {
     expect(smartphones.length).toBeGreaterThan(0);
     expect(smartphones.every((p) => p.category === "smartphones")).toBe(true);
 
-    const searchResult = filterProducts({ search: "Solene" });
-    expect(searchResult.map((p) => p.slug)).toEqual(["solene-blazer"]);
+    const searchResult = filterProducts({ search: "Dream Blazer" });
+    expect(searchResult.map((p) => p.slug)).toEqual(["everlane-dream-blazer"]);
 
     const sortedAsc = filterProducts({ sort: "price-asc" });
     for (let i = 1; i < sortedAsc.length; i++) {

@@ -24,18 +24,21 @@ test.describe("Storefront navigation and catalog", () => {
     await expect(page.getByPlaceholder("Search...")).toBeVisible();
 
     await page.getByRole("tab", { name: "Smartphones" }).click();
-    await expect(page.getByText("Aether Phone 16 Pro")).toBeVisible();
+    await expect(page.getByText("Apple iPhone 16 Pro")).toBeVisible();
 
     await page.getByRole("tab", { name: "All" }).click();
-    await page.getByPlaceholder("Search...").fill("Solene");
-    await page.getByRole("link", { name: "Solene Linen Blazer" }).first().click();
+    await page.getByPlaceholder("Search...").fill("Dream Blazer");
+    await page
+      .getByRole("link", { name: "Everlane The Dream Blazer" })
+      .first()
+      .click();
 
-    await expect(page).toHaveURL(/\/products\/solene-blazer/);
+    await expect(page).toHaveURL(/\/products\/everlane-dream-blazer/);
     await expect(
-      page.getByRole("heading", { name: "Solene Linen Blazer" }),
+      page.getByRole("heading", { name: "Everlane The Dream Blazer" }),
     ).toBeVisible();
 
-    await page.getByRole("radio", { name: "M" }).click();
+    await page.getByRole("radio", { name: "M", exact: true }).click();
     await page.getByRole("button", { name: "Add to Cart" }).click();
     await expect(
       page.getByRole("button", { name: /Added \(M/i }),
@@ -48,29 +51,33 @@ test.describe("Storefront navigation and catalog", () => {
     await page.goto("/cart");
     await expect(page.getByText("Your shopping bag is empty")).toBeVisible();
 
-    await page.goto("/products/solene-blazer");
-    await page.getByRole("radio", { name: "M" }).click();
+    await page.goto("/products/everlane-dream-blazer");
+    await page.getByRole("radio", { name: "M", exact: true }).click();
     await page.getByRole("button", { name: "Add to Cart" }).click();
 
     await expect(page.getByTestId("header-cart-count")).toHaveText("1");
     await page.getByRole("link", { name: "View Bag" }).click();
 
     await expect(page).toHaveURL(/\/cart/);
-    await expect(page.getByText("Solene Linen Blazer")).toBeVisible();
+    await expect(page.getByText("Everlane The Dream Blazer")).toBeVisible();
 
     await page
-      .getByRole("button", { name: /Increase quantity of Solene Linen Blazer/i })
+      .getByRole("button", {
+        name: /Increase quantity of Everlane The Dream Blazer/i,
+      })
       .click();
     await expect(page.getByTestId("header-cart-count")).toHaveText("2");
-    await expect(page.getByText("ETB 25,000.00").first()).toBeVisible();
+    await expect(page.getByText("ETB 54,264.00").first()).toBeVisible();
 
     await page
-      .getByRole("button", { name: /Decrease quantity of Solene Linen Blazer/i })
+      .getByRole("button", {
+        name: /Decrease quantity of Everlane The Dream Blazer/i,
+      })
       .click();
     await expect(page.getByTestId("header-cart-count")).toHaveText("1");
 
     await page
-      .getByRole("button", { name: /Remove Solene Linen Blazer/i })
+      .getByRole("button", { name: /Remove Everlane The Dream Blazer/i })
       .click();
     await expect(page.getByText("Your shopping bag is empty")).toBeVisible();
   });
@@ -80,17 +87,21 @@ test.describe("Storefront navigation and catalog", () => {
   }) => {
     await page.goto("/products");
     await page
-      .getByRole("button", { name: /Add Solene Linen Blazer to wishlist/i })
+      .getByRole("button", {
+        name: /Add Everlane The Dream Blazer to wishlist/i,
+      })
       .click();
 
     await expect(page.getByTestId("header-favorites-count")).toHaveText("1");
     await page.getByRole("link", { name: /Saved items/i }).click();
 
     await expect(page).toHaveURL(/\/favorites/);
-    await expect(page.getByText("Solene Linen Blazer")).toBeVisible();
+    await expect(page.getByText("Everlane The Dream Blazer")).toBeVisible();
 
     await page
-      .getByRole("button", { name: /Remove Solene Linen Blazer from wishlist/i })
+      .getByRole("button", {
+        name: /Remove Everlane The Dream Blazer from wishlist/i,
+      })
       .click();
     await expect(page.getByTestId("header-favorites-count")).toHaveText("0");
     await expect(page.getByText("No saved items yet")).toBeVisible();
@@ -102,8 +113,8 @@ test.describe("Storefront navigation and catalog", () => {
     await page.goto("/checkout");
     await expect(page.getByText("Your shopping bag is empty")).toBeVisible();
 
-    await page.goto("/products/solene-blazer");
-    await page.getByRole("radio", { name: "M" }).click();
+    await page.goto("/products/everlane-dream-blazer");
+    await page.getByRole("radio", { name: "M", exact: true }).click();
     await page.getByRole("button", { name: "Add to Cart" }).click();
     await page.getByRole("link", { name: "View Bag" }).click();
 
@@ -151,9 +162,9 @@ test.describe("Storefront navigation and catalog", () => {
             model: "gemini-3.1-flash-image",
             productSlug: body.productSlug,
             productName:
-              body.productSlug === "solene-blazer"
-                ? "Solene Linen Blazer"
-                : "Utility Cargo Jacket",
+              body.productSlug === "everlane-dream-blazer"
+                ? "Everlane The Dream Blazer"
+                : "Everlane Utility Cotton Jacket",
             generatedImageDataUrl: `data:image/png;base64,${tinyPngBase64}`,
             caption: null,
           },
@@ -178,14 +189,14 @@ test.describe("Storefront navigation and catalog", () => {
     await expect(page).toHaveURL(/\/products/);
     await expect(page.getByTestId("floating-tryon-widget")).toBeVisible();
 
-    // Trigger Try On for Solene Linen Blazer
+    // Trigger Try On for Everlane The Dream Blazer
     const blazerCard = page
       .locator("article")
-      .filter({ hasText: "Solene Linen Blazer" })
+      .filter({ hasText: "Everlane The Dream Blazer" })
       .first();
     await blazerCard.getByRole("button", { name: "Try On" }).click();
     await expect(
-      page.getByAltText("Virtual try-on preview wearing Solene Linen Blazer"),
+      page.getByAltText("Virtual try-on preview wearing Everlane The Dream Blazer"),
     ).toBeVisible();
 
     // Reset returns to original photo
@@ -194,11 +205,13 @@ test.describe("Storefront navigation and catalog", () => {
       page.getByAltText("Your original saved photo"),
     ).toBeVisible();
 
-    // Navigate to Utility Cargo Jacket PDP and trigger Try On again
-    await page.goto("/products/cargo-jacket");
+    // Navigate to Everlane Utility Cotton Jacket PDP and trigger Try On again
+    await page.goto("/products/everlane-utility-cotton-jacket");
     await page.getByRole("button", { name: "Try On" }).click();
     await expect(
-      page.getByAltText("Virtual try-on preview wearing Utility Cargo Jacket"),
+      page.getByAltText(
+        "Virtual try-on preview wearing Everlane Utility Cotton Jacket",
+      ),
     ).toBeVisible();
 
     // Both API calls must have used the exact same original customer photo
@@ -214,9 +227,9 @@ test.describe("Storefront navigation and catalog", () => {
     page,
     request,
   }) => {
-    await page.goto("/products/aether-phone-16-pro");
+    await page.goto("/products/apple-iphone-16-pro");
     await expect(
-      page.getByRole("heading", { name: "Aether Phone 16 Pro" }),
+      page.getByRole("heading", { name: "Apple iPhone 16 Pro" }),
     ).toBeVisible();
     await expect(
       page.getByText("Virtual Try-On is available for wearable Clothing items only."),

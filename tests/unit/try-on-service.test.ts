@@ -27,7 +27,7 @@ describe("tryOnRequestSchema and generateGeminiTryOn (node server env)", () => {
 
     expect(() =>
       tryOnRequestSchema.parse({
-        productSlug: "solene-blazer",
+        productSlug: "everlane-dream-blazer",
         customerImageDataUrl: "https://example.com/photo.jpg",
       }),
     ).toThrow();
@@ -37,7 +37,7 @@ describe("tryOnRequestSchema and generateGeminiTryOn (node server env)", () => {
     vi.stubEnv("GEMINI_API_KEY", "");
     await expect(
       generateGeminiTryOn({
-        productSlug: "solene-blazer",
+        productSlug: "everlane-dream-blazer",
         customerImageDataUrl: SAMPLE_CUSTOMER_PHOTO,
       }),
     ).rejects.toMatchObject({ status: 503 });
@@ -71,7 +71,7 @@ describe("tryOnRequestSchema and generateGeminiTryOn (node server env)", () => {
 
     const result = await generateGeminiTryOn(
       {
-        productSlug: "solene-blazer",
+        productSlug: "everlane-dream-blazer",
         customerImageDataUrl: SAMPLE_CUSTOMER_PHOTO,
       },
       mockFetch as unknown as typeof fetch,
@@ -110,7 +110,7 @@ describe("tryOnRequestSchema and generateGeminiTryOn (node server env)", () => {
     await expect(
       generateGeminiTryOn(
         {
-          productSlug: "solene-blazer",
+          productSlug: "everlane-dream-blazer",
           customerImageDataUrl: SAMPLE_CUSTOMER_PHOTO,
         },
         rateLimitFetch as unknown as typeof fetch,
@@ -125,7 +125,7 @@ describe("tryOnRequestSchema and generateGeminiTryOn (node server env)", () => {
     await expect(
       generateGeminiTryOn(
         {
-          productSlug: "solene-blazer",
+          productSlug: "everlane-dream-blazer",
           customerImageDataUrl: SAMPLE_CUSTOMER_PHOTO,
         },
         timeoutFetch as unknown as typeof fetch,
