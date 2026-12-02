@@ -21,9 +21,6 @@ export function CheckoutPageClient() {
 
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
-  const [shippingAddress, setShippingAddress] = useState("");
-  const [city, setCity] = useState("");
-  const [postalCode, setPostalCode] = useState("");
   const [customerNote, setCustomerNote] = useState("");
   const [phone, setPhone] = useState("");
 
@@ -42,9 +39,6 @@ export function CheckoutPageClient() {
     const parsed = checkoutFormSchema.safeParse({
       fullName,
       email,
-      shippingAddress,
-      city,
-      postalCode,
       customerNote: customerNote || undefined,
     });
 
@@ -77,7 +71,6 @@ export function CheckoutPageClient() {
         customerName: parsed.data.fullName,
         customerEmail: parsed.data.email,
         customerPhone: phone,
-        customerCity: parsed.data.city,
       });
       window.location.assign(response.data.checkoutUrl);
     } catch (error) {
@@ -209,58 +202,9 @@ export function CheckoutPageClient() {
               </div>
             </div>
 
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div>
-                <label htmlFor="phone" className="block text-xs font-medium text-zinc-700">Phone (optional)</label>
-                <input id="phone" type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} className="mt-1.5 w-full rounded-xl border border-zinc-200 px-3.5 py-2.5 text-sm text-zinc-900 focus:border-zinc-900 focus:outline-none" />
-              </div>
-              <div>
-                <label htmlFor="shippingAddress" className="block text-xs font-medium text-zinc-700">Street Address</label>
-                <input id="shippingAddress" type="text" value={shippingAddress} onChange={(e) => setShippingAddress(e.target.value)} className="mt-1.5 w-full rounded-xl border border-zinc-200 px-3.5 py-2.5 text-sm text-zinc-900 focus:border-zinc-900 focus:outline-none" />
-                {fieldErrors.shippingAddress && <p className="mt-1 text-xs text-red-600">{fieldErrors.shippingAddress}</p>}
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div>
-                <label
-                  htmlFor="city"
-                  className="block text-xs font-medium text-zinc-700"
-                >
-                  City
-                </label>
-                <input
-                  id="city"
-                  type="text"
-                  value={city}
-                  onChange={(e) => setCity(e.target.value)}
-                  className="mt-1.5 w-full rounded-xl border border-zinc-200 px-3.5 py-2.5 text-sm text-zinc-900 focus:border-zinc-900 focus:outline-none"
-                />
-                {fieldErrors.city && (
-                  <p className="mt-1 text-xs text-red-600">{fieldErrors.city}</p>
-                )}
-              </div>
-
-              <div>
-                <label
-                  htmlFor="postalCode"
-                  className="block text-xs font-medium text-zinc-700"
-                >
-                  Postal Code
-                </label>
-                <input
-                  id="postalCode"
-                  type="text"
-                  value={postalCode}
-                  onChange={(e) => setPostalCode(e.target.value)}
-                  className="mt-1.5 w-full rounded-xl border border-zinc-200 px-3.5 py-2.5 text-sm text-zinc-900 focus:border-zinc-900 focus:outline-none"
-                />
-                {fieldErrors.postalCode && (
-                  <p className="mt-1 text-xs text-red-600">
-                    {fieldErrors.postalCode}
-                  </p>
-                )}
-              </div>
+            <div>
+              <label htmlFor="phone" className="block text-xs font-medium text-zinc-700">Phone (optional)</label>
+              <input id="phone" type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} className="mt-1.5 w-full rounded-xl border border-zinc-200 px-3.5 py-2.5 text-sm text-zinc-900 focus:border-zinc-900 focus:outline-none" />
             </div>
 
             <div>

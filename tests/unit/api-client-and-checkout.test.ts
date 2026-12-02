@@ -12,26 +12,20 @@ afterEach(() => {
 });
 
 describe("checkoutFormSchema", () => {
-  it("validates complete shipping details", () => {
+  it("validates complete customer checkout details", () => {
     const parsed = checkoutFormSchema.parse({
       fullName: "Alex Mercer",
       email: "alex@example.com",
-      shippingAddress: "123 Atelier Way",
-      city: "San Francisco",
-      postalCode: "94107",
       customerNote: "Leave at front desk",
     });
     expect(parsed.fullName).toBe("Alex Mercer");
   });
 
-  it("rejects invalid email or missing required fields", () => {
+  it("rejects invalid email or short full name", () => {
     expect(() =>
       checkoutFormSchema.parse({
         fullName: "A",
         email: "not-an-email",
-        shippingAddress: "12",
-        city: "",
-        postalCode: "1",
       }),
     ).toThrow();
   });
