@@ -229,6 +229,21 @@ export async function clearCartApi(): Promise<ApiCartResponse> {
   return parseJsonResponse<ApiCartResponse>(response);
 }
 
+export async function submitChapaCheckoutApi(payload: {
+  customerNote?: string;
+  customerName?: string;
+  customerEmail?: string;
+  customerPhone?: string;
+  customerCity?: string;
+}): Promise<{ data: { checkoutUrl: string; txRef: string; orderId: string } }> {
+  const response = await fetch("/api/checkout?mode=chapa", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  return parseJsonResponse(response);
+}
+
 export async function submitMockCheckoutApi(payload: {
   customerNote?: string;
   customerName?: string;

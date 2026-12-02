@@ -23,7 +23,15 @@ export async function initializeChapaPayment(input: { amount: string; email: str
 export async function verifyChapaPayment(txRef: string): Promise<boolean> {
   const key = getIntegrationEnv().CHAPA_SECRET_KEY;
   if (!key) throw new ApiError("INTERNAL_SERVER_ERROR", "Chapa payment is not configured.", 503);
-  const response = await fetch(`https://api.chapa.co/v1/transaction/verify/${encodeURIComponent(txRef)}`, { headers: { Authorization: `Bearer ${key}` } });
-  const payload = (await response.json().catch(() => null)) as { status?: string; data?: { status?: string } } | null;
-  return response.ok && payload?.status === "success" && payload.data?.status === "success";
+  const response = await fetch(`https://api.chapa.co/v1/transaction/verify/${encodeURIComponent(txRef)}`, {
+    headers: { Authorization: `Bearer ${key}` },
+    signal: AbortSignal.timeout(15_000),
+  });
+  const payload = (await response.json().catch(() => null)) as {
+    status?: string;
+    data?: { status?: string; tx_ref?: string; currency?: string; amount?: string | number };
+  } | null;
+  return response.ok && payload?.status === "success" && payload.data?.status === "success" &&
+    (payload.data.tx_ref === undefined || payload.data.tx_ref === txRef) &&
+    (payload.data.currency === undefined || payload.data.currency === "ETB");
 }

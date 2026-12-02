@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getCartSessionId } from "@/server/auth/cart-session";
 import { ApiError, handleApiError } from "@/server/errors/api-error";
-import { processMockCheckout } from "@/server/services/checkout.service";
+import { processChapaCheckout, processMockCheckout } from "@/server/services/checkout.service";
 
 export async function POST(request: NextRequest) {
   try {
@@ -16,6 +16,11 @@ export async function POST(request: NextRequest) {
     }
 
     const sessionId = await getCartSessionId();
+    const mode = request.nextUrl.searchParams.get("mode");
+    if (mode === "chapa") {
+      const result = await processChapaCheckout(sessionId, body);
+      return NextResponse.json({ data: result }, { status: 200 });
+    }
     const result = await processMockCheckout(sessionId, body);
     return NextResponse.json({ data: result }, { status: 201 });
   } catch (error) {

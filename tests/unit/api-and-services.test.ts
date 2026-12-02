@@ -267,6 +267,9 @@ describe("cart.service and checkout.service", () => {
             quantity: 1,
           },
         ],
+        customerEmail: "alex@example.com",
+        cartId: OTHER_UUID,
+        payment: null,
       })),
     };
 

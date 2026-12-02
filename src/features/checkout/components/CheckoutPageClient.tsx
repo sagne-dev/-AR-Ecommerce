@@ -3,6 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { useCart } from "@/features/cart/context/CartContext";
 import {
   checkoutFormSchema,
@@ -10,16 +11,15 @@ import {
 } from "@/features/checkout/validators/checkout-form";
 import {
   ApiClientError,
-  submitMockCheckoutApi,
-  type ApiCheckoutResponse,
+  submitChapaCheckoutApi,
 } from "@/lib/api-client";
 import { formatPrice } from "@/lib/format";
 
 type FieldErrors = Partial<Record<keyof CheckoutFormValues, string>>;
 
 export function CheckoutPageClient() {
-  const { items, itemCount, subtotal, isHydrated, syncMode, clearCart } =
-    useCart();
+  const router = useRouter();
+  const { items, itemCount, subtotal, isHydrated, syncMode } = useCart();
 
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
@@ -27,13 +27,11 @@ export function CheckoutPageClient() {
   const [city, setCity] = useState("");
   const [postalCode, setPostalCode] = useState("");
   const [customerNote, setCustomerNote] = useState("");
+  const [phone, setPhone] = useState("");
 
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
-  const [orderResult, setOrderResult] = useState<
-    ApiCheckoutResponse["data"] | null
-  >(null);
   const [offlinePreviewNotice, setOfflinePreviewNotice] = useState<
     string | null
   >(null);
@@ -76,14 +74,14 @@ export function CheckoutPageClient() {
     setSubmitting(true);
 
     try {
-      const response = await submitMockCheckoutApi({
+      const response = await submitChapaCheckoutApi({
         customerNote: parsed.data.customerNote,
         customerName: parsed.data.fullName,
         customerEmail: parsed.data.email,
+        customerPhone: phone,
         customerCity: parsed.data.city,
       });
-      setOrderResult(response.data);
-      clearCart();
+      router.push(response.data.checkoutUrl);
     } catch (error) {
       if (error instanceof ApiClientError && error.isUnavailable) {
         setOfflinePreviewNotice(
@@ -104,7 +102,7 @@ export function CheckoutPageClient() {
       <div className="mb-8 flex flex-col justify-between gap-2 border-b border-zinc-200 pb-5 sm:flex-row sm:items-end">
         <div>
           <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-zinc-500">
-            Mock Checkout
+            Secure Checkout
           </p>
           <h1 className="mt-1 text-2xl font-medium tracking-tight text-zinc-900 sm:text-3xl">
             Order Review &amp; Checkout
@@ -118,45 +116,14 @@ export function CheckoutPageClient() {
         </Link>
       </div>
 
-      {/* Explicit Mock Payment Notice */}
-      <div
-        role="note"
-        className="mb-8 rounded-2xl border border-zinc-200 bg-zinc-50 px-5 py-4 text-xs leading-relaxed text-zinc-700 sm:text-sm"
-      >
-        <span className="font-semibold text-zinc-900">Mock Checkout Notice:</span>{" "}
-        This is a simulated checkout flow. No real payment is processed and no
-        payment card information is collected.
+      {/* Chapa payment notice */}
+      <div role="note" className="mb-8 rounded-2xl border border-zinc-200 bg-zinc-50 px-5 py-4 text-xs leading-relaxed text-zinc-700 sm:text-sm">
+        <span className="font-semibold text-zinc-900">Payment:</span>{" "}
+        You will be redirected to Chapa to complete your payment securely. This store does not collect card details.
       </div>
 
       {!isHydrated ? (
         <div className="h-64 animate-pulse rounded-2xl bg-zinc-100" />
-      ) : orderResult ? (
-        <section
-          aria-label="Mock order confirmation"
-          className="rounded-2xl border border-zinc-200 bg-white p-8"
-        >
-          <p className="text-xs font-semibold uppercase tracking-wider text-emerald-700">
-            {orderResult.mode} &bull; Payment Processed:{" "}
-            {String(orderResult.paymentProcessed)}
-          </p>
-          <h2 className="mt-2 text-2xl font-medium text-zinc-900">
-            Mock Order Recorded
-          </h2>
-          <p className="mt-2 text-sm text-zinc-600">{orderResult.message}</p>
-          <p className="mt-4 text-xs text-zinc-500">
-            Order ID: <span className="font-mono text-zinc-900">{orderResult.order.id}</span>{" "}
-            &bull; Total:{" "}
-            <span className="font-semibold text-zinc-900">
-              {formatPrice(Number(orderResult.order.total), "ETB")}
-            </span>
-          </p>
-          <Link
-            href="/products"
-            className="mt-6 inline-block rounded-full bg-[#18181B] px-7 py-3 text-xs font-medium uppercase tracking-[0.14em] text-white hover:bg-zinc-800"
-          >
-            Continue Shopping
-          </Link>
-        </section>
       ) : items.length === 0 ? (
         <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-zinc-200 bg-zinc-50/70 px-6 py-16 text-center">
           <p className="text-base font-medium text-zinc-900">
@@ -244,25 +211,16 @@ export function CheckoutPageClient() {
               </div>
             </div>
 
-            <div>
-              <label
-                htmlFor="shippingAddress"
-                className="block text-xs font-medium text-zinc-700"
-              >
-                Street Address
-              </label>
-              <input
-                id="shippingAddress"
-                type="text"
-                value={shippingAddress}
-                onChange={(e) => setShippingAddress(e.target.value)}
-                className="mt-1.5 w-full rounded-xl border border-zinc-200 px-3.5 py-2.5 text-sm text-zinc-900 focus:border-zinc-900 focus:outline-none"
-              />
-              {fieldErrors.shippingAddress && (
-                <p className="mt-1 text-xs text-red-600">
-                  {fieldErrors.shippingAddress}
-                </p>
-              )}
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div>
+                <label htmlFor="phone" className="block text-xs font-medium text-zinc-700">Phone (optional)</label>
+                <input id="phone" type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} className="mt-1.5 w-full rounded-xl border border-zinc-200 px-3.5 py-2.5 text-sm text-zinc-900 focus:border-zinc-900 focus:outline-none" />
+              </div>
+              <div>
+                <label htmlFor="shippingAddress" className="block text-xs font-medium text-zinc-700">Street Address</label>
+                <input id="shippingAddress" type="text" value={shippingAddress} onChange={(e) => setShippingAddress(e.target.value)} className="mt-1.5 w-full rounded-xl border border-zinc-200 px-3.5 py-2.5 text-sm text-zinc-900 focus:border-zinc-900 focus:outline-none" />
+                {fieldErrors.shippingAddress && <p className="mt-1 text-xs text-red-600">{fieldErrors.shippingAddress}</p>}
+              </div>
             </div>
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -328,7 +286,7 @@ export function CheckoutPageClient() {
               disabled={submitting}
               className="w-full rounded-full bg-[#111111] px-6 py-3.5 text-xs font-medium uppercase tracking-[0.14em] text-white transition-colors hover:bg-zinc-800 disabled:cursor-not-allowed disabled:bg-zinc-400 sm:text-sm"
             >
-              {submitting ? "Submitting Mock Order..." : "Place Mock Order"}
+              {submitting ? "Redirecting to Chapa..." : "Continue to Payment"}
             </button>
           </form>
 

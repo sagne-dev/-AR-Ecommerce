@@ -45,38 +45,42 @@ function parseDataUrl(dataUrl: string): { mimeType: string; data: string } {
 async function readTrustedProductImage(
   imagePath: string,
 ): Promise<{ mimeType: string; data: string }> {
-  // Only allow local paths under /images/ from trusted product records
-  if (!imagePath.startsWith("/images/") || imagePath.includes("..")) {
-    throw new ApiError(
-      "INTERNAL_SERVER_ERROR",
-      "Product reference image path is invalid.",
-      500,
-    );
+  if (/^https:\/\//i.test(imagePath)) {
+    let url: URL;
+    try { url = new URL(imagePath); } catch { throw new ApiError("VALIDATION_ERROR", "Invalid product image URL.", 400); }
+    if (url.hostname.toLowerCase() !== "res.cloudinary.com") {
+      throw new ApiError("VALIDATION_ERROR", "Only trusted Cloudinary product images are supported.", 400);
+    }
+    let response: Response;
+    try {
+      response = await fetch(url, { signal: AbortSignal.timeout(10_000), redirect: "error" });
+    } catch {
+      throw new ApiError("INTERNAL_SERVER_ERROR", "Could not load the product image for try-on.", 502);
+    }
+    if (!response.ok) throw new ApiError("INTERNAL_SERVER_ERROR", "Could not load the product image for try-on.", 502);
+    const contentType = response.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase();
+    if (!contentType || !["image/png", "image/jpeg", "image/webp"].includes(contentType)) {
+      throw new ApiError("VALIDATION_ERROR", "The product image must be PNG, JPEG, or WebP.", 400);
+    }
+    const bytes = Buffer.from(await response.arrayBuffer());
+    if (bytes.length === 0 || bytes.length > 8 * 1024 * 1024) {
+      throw new ApiError("VALIDATION_ERROR", "The product image is empty or too large for try-on.", 400);
+    }
+    return { mimeType: contentType, data: bytes.toString("base64") };
   }
 
+  if (!imagePath.startsWith("/images/") || imagePath.includes("..")) {
+    throw new ApiError("INTERNAL_SERVER_ERROR", "Product reference image path is invalid.", 500);
+  }
   const publicDir = path.resolve(process.cwd(), "public");
   const resolvedPath = path.resolve(publicDir, imagePath.slice(1));
   if (!resolvedPath.startsWith(publicDir)) {
-    throw new ApiError(
-      "INTERNAL_SERVER_ERROR",
-      "Product reference image path is outside public storage.",
-      500,
-    );
+    throw new ApiError("INTERNAL_SERVER_ERROR", "Product reference image path is outside public storage.", 500);
   }
-
   const bytes = await readFile(resolvedPath);
   const ext = path.extname(resolvedPath).toLowerCase();
-  const mimeType =
-    ext === ".png"
-      ? "image/png"
-      : ext === ".webp"
-        ? "image/webp"
-        : "image/jpeg";
-
-  return {
-    mimeType,
-    data: bytes.toString("base64"),
-  };
+  const mimeType = ext === ".png" ? "image/png" : ext === ".webp" ? "image/webp" : "image/jpeg";
+  return { mimeType, data: bytes.toString("base64") };
 }
 
 interface GeminiCandidatePart {
@@ -99,33 +103,50 @@ interface GeminiGenerateContentResponse {
   };
 }
 
+export async function generateGeminiTryOnWithProductImage(
+  input: { productSlug: string; customerImageDataUrl: string },
+  product: { slug: string; name: string; categoryLabel: string; imageUrl: string },
+  fetchImpl: typeof fetch = fetch,
+): Promise<TryOnResultData> {
+  if (!product.imageUrl) throw new ApiError("CONFLICT", "This product does not have an image for try-on.", 409);
+  const apiKey = getGeminiApiKey();
+  const keyDiag = getGeminiKeyDiagnostics(apiKey);
+  if (!apiKey) {
+    console.warn("[try-on] GEMINI_API_KEY missing on server.", keyDiag);
+    throw new ApiError("INTERNAL_SERVER_ERROR", "Gemini Virtual Try-On is not configured on the server (missing GEMINI_API_KEY).", 503);
+  }
+  const customerImage = parseDataUrl(input.customerImageDataUrl);
+  const productImage = await readTrustedProductImage(product.imageUrl);
+  return requestGeminiTryOn({ input, product, customerImage, productImage, apiKey, keyDiag, fetchImpl });
+}
+
 export async function generateGeminiTryOn(
   rawBody: unknown,
   fetchImpl: typeof fetch = fetch,
 ): Promise<TryOnResultData> {
   const input = tryOnRequestSchema.parse(rawBody);
   const product = getProductBySlug(input.productSlug);
+  if (!product || !product.images[0]) throw new ApiError("NOT_FOUND", "Product not found.", 404);
+  return generateGeminiTryOnWithProductImage(input, {
+    slug: product.slug,
+    name: product.name,
+    categoryLabel: product.categoryLabel,
+    imageUrl: product.images[0],
+  }, fetchImpl);
+}
 
-  if (!product || !product.images[0]) {
-    throw new ApiError("NOT_FOUND", "Product not found.", 404);
-  }
-
-  const apiKey = getGeminiApiKey();
-  const keyDiag = getGeminiKeyDiagnostics(apiKey);
-  if (!apiKey) {
-    console.warn("[try-on] GEMINI_API_KEY missing on server.", keyDiag);
-    throw new ApiError(
-      "INTERNAL_SERVER_ERROR",
-      "Gemini Virtual Try-On is not configured on the server (missing GEMINI_API_KEY).",
-      503,
-    );
-  }
-
-  const customerImage = parseDataUrl(input.customerImageDataUrl);
-  const productImage = await readTrustedProductImage(product.images[0]);
+async function requestGeminiTryOn(args: {
+  input: { productSlug: string; customerImageDataUrl: string };
+  product: { slug: string; name: string; categoryLabel: string };
+  customerImage: { mimeType: string; data: string };
+  productImage: { mimeType: string; data: string };
+  apiKey: string;
+  keyDiag: ReturnType<typeof getGeminiKeyDiagnostics>;
+  fetchImpl: typeof fetch;
+}): Promise<TryOnResultData> {
+  const { product, customerImage, productImage, apiKey, keyDiag, fetchImpl } = args;
 
   const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_TRYON_MODEL}:generateContent`;
-
   let response: Response;
   try {
     response = await fetchImpl(endpoint, {

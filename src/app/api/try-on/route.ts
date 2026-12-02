@@ -1,22 +1,40 @@
-import { NextRequest, NextResponse } from "next/server";
-import { ApiError, handleApiError } from "@/server/errors/api-error";
-import { generateGeminiTryOn } from "@/server/services/try-on.service";
+import { getProductBySlug } from "@/features/products/data/mock-products";
+import { getPrismaClient } from "@/lib/prisma";
+import { ApiError } from "@/server/errors/api-error";
+import { tryOnRequestSchema } from "@/server/validators/try-on.validator";
+import { generateGeminiTryOnWithProductImage } from "@/server/services/try-on.service";
 
-// The try-on service reads local product images and must run in the Node runtime.
-export const runtime = "nodejs";
-
-export async function POST(request: NextRequest) {
+export async function POST(request: Request) {
   try {
-    let body: unknown;
-    try {
-      body = await request.json();
-    } catch {
-      throw new ApiError("VALIDATION_ERROR", "Invalid JSON request body.", 400);
+    const body: unknown = await request.json();
+    const input = tryOnRequestSchema.parse(body);
+    const prisma = getPrismaClient();
+    const databaseProduct = await prisma.product.findFirst({
+      where: { slug: input.productSlug, isActive: true, tryOnSupported: true },
+      include: { category: { select: { name: true } }, assets: { where: { type: "PRODUCT_IMAGE" }, orderBy: [{ isPrimary: "desc" }, { createdAt: "asc" }], take: 1 } },
+    });
+    if (databaseProduct) {
+      const imageUrl = databaseProduct.assets[0]?.url;
+      if (!imageUrl) throw new ApiError("CONFLICT", "This product does not have a try-on image yet.", 409);
+      const result = await generateGeminiTryOnWithProductImage(input, {
+        slug: databaseProduct.slug,
+        name: databaseProduct.name,
+        categoryLabel: databaseProduct.category.name,
+        imageUrl,
+      });
+      return Response.json({ data: result });
     }
-
-    const result = await generateGeminiTryOn(body);
-    return NextResponse.json({ data: result }, { status: 200 });
+    const mockProduct = getProductBySlug(input.productSlug);
+    if (!mockProduct) throw new ApiError("NOT_FOUND", "Product not found.", 404);
+    const result = await generateGeminiTryOnWithProductImage(input, {
+      slug: mockProduct.slug,
+      name: mockProduct.name,
+      categoryLabel: mockProduct.categoryLabel,
+      imageUrl: mockProduct.images[0] ?? "",
+    });
+    return Response.json({ data: result });
   } catch (error) {
+    const { handleApiError } = await import("@/server/errors/api-error");
     return handleApiError(error);
   }
 }

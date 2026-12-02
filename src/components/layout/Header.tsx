@@ -120,6 +120,13 @@ export function Header({ activePath = "/" }: HeaderProps) {
           </Link>
 
           <Link
+            href="/login"
+            aria-label="Customer account"
+            className="hidden rounded-full p-2 text-zinc-700 transition-colors hover:bg-zinc-100 hover:text-zinc-900 sm:inline-flex"
+          >
+            <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" d="M15.75 6a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0ZM4.5 20.25a7.5 7.5 0 0 1 15 0" /></svg>
+          </Link>
+          <Link
             href="/favorites"
             aria-label={`Saved items (${favoriteCount} favorites)`}
             className="relative inline-flex rounded-full p-2 text-zinc-700 transition-colors hover:bg-zinc-100 hover:text-zinc-900"
