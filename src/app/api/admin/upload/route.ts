@@ -4,6 +4,7 @@ import path from "node:path";
 import { NextResponse } from "next/server";
 import { requireAdminSession } from "@/lib/admin-auth";
 import { ApiError, handleApiError } from "@/server/errors/api-error";
+import { uploadImageToCloudinary } from "@/server/services/cloudinary.service";
 
 const MAX_FILE_BYTES = 5 * 1024 * 1024; // 5 MB
 
@@ -64,6 +65,14 @@ export async function POST(request: Request) {
         "VALIDATION_ERROR",
         "File content does not match the declared image format.",
         400,
+      );
+    }
+
+    const cloudinaryResult = await uploadImageToCloudinary(file);
+    if (cloudinaryResult) {
+      return NextResponse.json(
+        { data: { url: cloudinaryResult.secure_url, provider: "cloudinary", publicId: cloudinaryResult.public_id } },
+        { status: 201 },
       );
     }
 

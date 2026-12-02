@@ -1,6 +1,5 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
 import type { CartItem } from "@/features/cart/types";
 import { formatPrice } from "@/lib/format";
@@ -25,12 +24,12 @@ export function CartItemRow({
           href={`/products/${item.productSlug}`}
           className="relative h-28 w-22 shrink-0 overflow-hidden rounded-xl bg-zinc-100"
         >
-          <Image
+          {/* Imported catalog images may be hosted by the product source. */}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
             src={item.imageUrl}
             alt={item.productName}
-            fill
-            sizes="88px"
-            className="object-cover object-top"
+            className="h-full w-full object-cover object-top"
           />
         </Link>
 

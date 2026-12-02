@@ -24,6 +24,13 @@ The application combines a modern shopping experience with browser-based compute
 - Camera frames are processed locally; no photo is uploaded until the user accepts a captured/uploaded photo and starts try-on generation.
 - Requires a server-only `GEMINI_API_KEY`; the default model is `gemini-2.5-flash-image` and can be overridden with `GEMINI_TRYON_MODEL`.
 
+### Production integrations
+- Customer accounts use JWTs stored in secure HTTP-only cookies; admin authentication remains a separate secure HTTP-only session.
+- Product image uploads use Cloudinary when its server credentials are configured, with the existing local upload path retained for local development.
+- Chapa payment initialization and callback verification are available for ETB payments. The current checkout remains explicitly mock until the live payment UI/order state transition is enabled.
+- Resend email and Twilio SMS adapters are available for order notifications and safely no-op when their credentials are absent.
+- Recommended deployment is Vercel for the Next.js application with managed PostgreSQL on Render, Neon, Supabase, or an equivalent provider.
+
 ## Technology Stack
 
 | Area | Technology |

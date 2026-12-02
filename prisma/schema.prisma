@@ -111,10 +111,11 @@ model CartItem {
 }
 
 model Customer {
-  id        String    @id @default(uuid()) @db.Uuid
-  name      String
-  email     String    @unique
-  phone     String?
+  id           String    @id @default(uuid()) @db.Uuid
+  name         String
+  email        String    @unique
+  passwordHash String?
+  phone        String?
   city      String?
   orders    Order[]
   payments  Payment[]

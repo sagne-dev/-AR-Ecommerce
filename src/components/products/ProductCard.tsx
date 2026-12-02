@@ -1,6 +1,5 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
 import { useFavorites } from "@/features/favorites/context/FavoritesContext";
 import type { Product } from "@/features/products/types";
@@ -22,12 +21,12 @@ export function ProductCard({ product }: ProductCardProps) {
         href={`/products/${product.slug}`}
         className="relative aspect-[3/4] w-full overflow-hidden rounded-xl bg-zinc-100"
       >
-        <Image
+        {/* Imported catalog images may be hosted by the product source. */}
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
           src={primaryImage}
           alt={product.name}
-          fill
-          sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
-          className="object-cover object-top transition-transform duration-500 ease-out group-hover:scale-[1.03]"
+          className="h-full w-full object-cover object-top transition-transform duration-500 ease-out group-hover:scale-[1.03]"
         />
       </Link>
 

@@ -211,6 +211,9 @@ export function AdminDashboardClient({
   const [form, setForm] = useState<ProductFormState>(() => buildEmptyForm());
   const [isSaving, setIsSaving] = useState(false);
   const [isUploadingImage, setIsUploadingImage] = useState(false);
+  const [isFetchingProduct, setIsFetchingProduct] = useState(false);
+  const [sourceUrl, setSourceUrl] = useState("");
+  const [importMessage, setImportMessage] = useState<string | null>(null);
 
   const [deleteTarget, setDeleteTarget] = useState<AdminProductRecord | null>(
     null,
@@ -244,6 +247,8 @@ export function AdminDashboardClient({
   function openCreateModal() {
     setEditingProduct(null);
     setForm(buildEmptyForm());
+    setSourceUrl("");
+    setImportMessage(null);
     setErrorMessage(null);
     setModalOpen(true);
   }
@@ -251,6 +256,7 @@ export function AdminDashboardClient({
   function openEditModal(product: AdminProductRecord) {
     setEditingProduct(product);
     setForm(productToFormState(product));
+    setImportMessage(null);
     setErrorMessage(null);
     setModalOpen(true);
   }
@@ -301,6 +307,82 @@ export function AdminDashboardClient({
     }
   }
 
+  async function handleFetchProduct() {
+    const url = sourceUrl.trim();
+    if (!url) {
+      setImportMessage("Enter a product page URL first.");
+      return;
+    }
+
+    setIsFetchingProduct(true);
+    setImportMessage(null);
+    setErrorMessage(null);
+
+    try {
+      const response = await fetch("/api/admin/products/fetch", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ url }),
+      });
+      const json = (await response.json()) as {
+        data?: {
+          title: string | null;
+          price: number | null;
+          currency: string | null;
+          availability: "in_stock" | "out_of_stock" | null;
+          description: string | null;
+          images: string[];
+          brand: string | null;
+          sku: string | null;
+          source_url: string;
+        };
+        error?: { message?: string };
+      };
+
+      if (!response.ok || !json.data) {
+        setImportMessage(json.error?.message ?? "Could not fetch product data.");
+        return;
+      }
+
+      const imported = json.data;
+      if (imported.currency && imported.currency !== "ETB") {
+        setImportMessage(
+          `Fetched ${imported.currency} pricing. Convert it to ETB using your approved rate before publishing.`,
+        );
+      } else {
+        setImportMessage("Product data fetched. Review every field before publishing.");
+      }
+
+      setForm((prev) => ({
+        ...prev,
+        name: imported.title ?? prev.name,
+        price:
+          imported.currency === "ETB" && imported.price !== null
+            ? String(imported.price)
+            : prev.price,
+        description: imported.description ?? prev.description,
+        imageUrl: imported.images[0] ?? prev.imageUrl,
+        specs: buildSpecsForCategory(prev.categorySlug, {
+          ...Object.fromEntries(
+            prev.specs
+              .filter((spec) => spec.key && spec.value.trim())
+              .map((spec) => [spec.key, spec.value]),
+          ),
+          ...(imported.brand ? { Brand: imported.brand } : {}),
+          ...(imported.sku ? { SKU: imported.sku } : {}),
+          ...(imported.currency ? { "Source Currency": imported.currency } : {}),
+          ...(imported.availability
+            ? { Availability: imported.availability }
+            : {}),
+          Source: imported.source_url,
+        }),
+      }));
+    } catch {
+      setImportMessage("Network error while fetching the product page.");
+    } finally {
+      setIsFetchingProduct(false);
+    }
+  }
   async function handleSaveProduct(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setIsSaving(true);
@@ -748,6 +830,41 @@ export function AdminDashboardClient({
             )}
 
             <form onSubmit={handleSaveProduct} className="mt-5 space-y-5">
+              {!editingProduct && (
+                <div className="rounded-xl border border-zinc-200 bg-zinc-50/70 p-4">
+                  <p className="text-[11px] font-medium uppercase tracking-wider text-zinc-600">
+                    Import from a real product page
+                  </p>
+                  <p className="mt-1 text-[11px] leading-relaxed text-zinc-500">
+                    Paste a public product URL from a supported store. The importer
+                    respects robots.txt, rate limits requests, and only previews
+                    data until you publish it.
+                  </p>
+                  <div className="mt-3 flex flex-col gap-2 sm:flex-row">
+                    <input
+                      type="url"
+                      value={sourceUrl}
+                      onChange={(e) => setSourceUrl(e.target.value)}
+                      placeholder="https://store.example.com/products/item"
+                      className="min-w-0 flex-1 rounded-xl border border-zinc-200 bg-white px-3.5 py-2.5 text-xs focus:border-zinc-900 focus:outline-none"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => void handleFetchProduct()}
+                      disabled={isFetchingProduct}
+                      className="rounded-full border border-zinc-900 bg-white px-4 py-2.5 text-xs font-medium text-zinc-900 hover:bg-zinc-100 disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      {isFetchingProduct ? "Fetching..." : "Fetch Details"}
+                    </button>
+                  </div>
+                  {importMessage && (
+                    <p className="mt-2 text-[11px] leading-relaxed text-zinc-600">
+                      {importMessage}
+                    </p>
+                  )}
+                </div>
+              )}
+
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
                   <label className="block text-[11px] font-medium uppercase tracking-wider text-zinc-600">
@@ -828,12 +945,12 @@ export function AdminDashboardClient({
                 </label>
                 <div className="mt-2 flex flex-col gap-4 sm:flex-row sm:items-center">
                   <div className="relative h-24 w-20 shrink-0 overflow-hidden rounded-xl border border-zinc-200 bg-white">
-                    <Image
+                    {/* Use a native image because imported source URLs can come from any approved domain. */}
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
                       src={form.imageUrl || "/images/solene-blazer.jpg"}
                       alt="Item preview"
-                      fill
-                      sizes="80px"
-                      className="object-cover"
+                      className="h-full w-full object-cover"
                     />
                   </div>
                   <div className="flex-1 space-y-2">

@@ -8,6 +8,20 @@ const serverEnvSchema = z.object({
   DATABASE_URL: z.string().min(1, "DATABASE_URL is required on the server"),
 });
 
+const integrationEnvSchema = z.object({
+  JWT_SECRET: z.string().min(32, "JWT_SECRET must be at least 32 characters"),
+  CLOUDINARY_CLOUD_NAME: z.string().optional(),
+  CLOUDINARY_API_KEY: z.string().optional(),
+  CLOUDINARY_API_SECRET: z.string().optional(),
+  CHAPA_SECRET_KEY: z.string().optional(),
+  CHAPA_CALLBACK_URL: z.string().url().optional(),
+  RESEND_API_KEY: z.string().optional(),
+  RESEND_FROM_EMAIL: z.string().email().optional(),
+  TWILIO_ACCOUNT_SID: z.string().optional(),
+  TWILIO_AUTH_TOKEN: z.string().optional(),
+  TWILIO_FROM_NUMBER: z.string().optional(),
+});
+
 const adminEnvSchema = z.object({
   ADMIN_EMAIL: z.string().email("ADMIN_EMAIL must be a valid email address"),
   ADMIN_PASSWORD: z.string().min(8, "ADMIN_PASSWORD must be at least 8 characters"),
@@ -18,6 +32,7 @@ const adminEnvSchema = z.object({
 
 export type PublicEnv = z.infer<typeof publicEnvSchema>;
 export type ServerEnv = z.infer<typeof serverEnvSchema>;
+export type IntegrationEnv = z.infer<typeof integrationEnvSchema>;
 export type AdminEnv = z.infer<typeof adminEnvSchema>;
 
 export function getPublicEnv(): PublicEnv {
@@ -33,6 +48,26 @@ export function getServerEnv(): ServerEnv {
 
   return serverEnvSchema.parse({
     DATABASE_URL: process.env.DATABASE_URL,
+  });
+}
+
+export function getIntegrationEnv(): IntegrationEnv {
+  if (typeof window !== "undefined") {
+    throw new Error("getIntegrationEnv() must never be called in the browser.");
+  }
+
+  return integrationEnvSchema.parse({
+    JWT_SECRET: process.env.JWT_SECRET,
+    CLOUDINARY_CLOUD_NAME: process.env.CLOUDINARY_CLOUD_NAME,
+    CLOUDINARY_API_KEY: process.env.CLOUDINARY_API_KEY,
+    CLOUDINARY_API_SECRET: process.env.CLOUDINARY_API_SECRET,
+    CHAPA_SECRET_KEY: process.env.CHAPA_SECRET_KEY,
+    CHAPA_CALLBACK_URL: process.env.CHAPA_CALLBACK_URL,
+    RESEND_API_KEY: process.env.RESEND_API_KEY,
+    RESEND_FROM_EMAIL: process.env.RESEND_FROM_EMAIL,
+    TWILIO_ACCOUNT_SID: process.env.TWILIO_ACCOUNT_SID,
+    TWILIO_AUTH_TOKEN: process.env.TWILIO_AUTH_TOKEN,
+    TWILIO_FROM_NUMBER: process.env.TWILIO_FROM_NUMBER,
   });
 }
 

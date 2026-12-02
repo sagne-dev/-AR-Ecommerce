@@ -2,7 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { Header } from "@/components/layout/Header";
 import { Footer } from "@/components/layout/Footer";
-import { ProductGrid } from "@/components/products/ProductGrid";
+import { ProductRail } from "@/components/products/ProductRail";
 import { CATEGORIES } from "@/features/products/data/mock-products";
 import { loadStorefrontFeaturedProducts } from "@/server/services/storefront-catalog.service";
 
@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 
 export default async function HomePage() {
   const { products } = await loadStorefrontFeaturedProducts();
-  const featuredProducts = products.slice(0, 4);
+  const featuredProducts = products.slice(0, 8);
 
   return (
     <div className="flex min-h-screen flex-col bg-white">
@@ -139,7 +139,10 @@ export default async function HomePage() {
             </div>
 
             <div className="mt-8">
-              <ProductGrid products={featuredProducts} />
+              <ProductRail
+                products={featuredProducts}
+                ariaLabel="Curated selection of featured pieces"
+              />
             </div>
           </div>
         </section>

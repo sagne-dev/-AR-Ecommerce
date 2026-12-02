@@ -7,15 +7,17 @@ Deploy VirtualFit as a reliable web application with a secure database and optim
 
 ## 2. Deployment Architecture
 
-Recommended initial deployment:
+Recommended production architecture:
 
-- Application: Vercel or another compatible Next.js hosting provider.
-- Database: Managed PostgreSQL.
-- 3D models and product images: Public or appropriately protected object storage.
-- Source control: GitHub.
-- Continuous integration: GitHub Actions.
+- **Web application:** Vercel for the Next.js frontend and server routes.
+- **Database:** Managed PostgreSQL (Neon, Render PostgreSQL, Supabase, or equivalent).
+- **Background/provider services:** Render worker or equivalent if asynchronous jobs are introduced.
+- **Images:** Cloudinary for product uploads and transformations.
+- **Payments:** Chapa for ETB payments; keep callback URLs on the deployed HTTPS domain.
+- **Notifications:** Resend for email and Twilio for SMS.
+- **Source control/CI:** GitHub Actions with deployment checks before production.
 
-Choose hosting based on actual requirements, pricing, and compatibility.
+Vercel is the primary host for the current App Router application. Render is suitable for a managed PostgreSQL instance or future long-running workers; do not run the Next.js server in two production locations without a deliberate traffic and session strategy.
 
 ## 3. Environment Configuration
 

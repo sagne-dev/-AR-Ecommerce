@@ -1,6 +1,5 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useCart } from "@/features/cart/context/CartContext";
@@ -115,13 +114,12 @@ export function ProductDetailClient({ product }: ProductDetailClientProps) {
         {/* Left Image Gallery */}
         <div className="lg:col-span-6">
           <div className="relative aspect-[4/5] w-full overflow-hidden rounded-2xl bg-zinc-100">
-            <Image
+            {/* Imported catalog images may be hosted by the product source. */}
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
               src={mainImage}
               alt={`${product.name} — view ${selectedImageIndex + 1}`}
-              fill
-              priority
-              sizes="(max-width: 1024px) 100vw, 50vw"
-              className="object-cover object-top"
+              className="h-full w-full object-cover object-top"
             />
           </div>
 
@@ -141,12 +139,11 @@ export function ProductDetailClient({ product }: ProductDetailClientProps) {
                         : "opacity-80 hover:opacity-100"
                     }`}
                   >
-                    <Image
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
                       src={imgSrc}
                       alt={`${product.name} thumbnail ${index + 1}`}
-                      fill
-                      sizes="180px"
-                      className="object-cover object-top"
+                      className="h-full w-full object-cover object-top"
                     />
                   </button>
                 );
