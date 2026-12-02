@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Cormorant_Garamond, Plus_Jakarta_Sans } from "next/font/google";
 import { CartProvider } from "@/features/cart/context/CartContext";
+import { FloatingCartWidget } from "@/features/cart/components/FloatingCartWidget";
 import { FavoritesProvider } from "@/features/favorites/context/FavoritesContext";
 import { FloatingTryOnWidget } from "@/features/virtual-try-on/components/FloatingTryOnWidget";
 import { VirtualTryOnProvider } from "@/features/virtual-try-on/context/VirtualTryOnContext";
@@ -42,6 +43,7 @@ export default function RootLayout({
           <CartProvider>
             <VirtualTryOnProvider>
               {children}
+              <FloatingCartWidget />
               <FloatingTryOnWidget />
             </VirtualTryOnProvider>
           </CartProvider>

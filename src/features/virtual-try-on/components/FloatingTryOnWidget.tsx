@@ -18,7 +18,6 @@ export function FloatingTryOnWidget() {
     isGenerating,
     error,
     storageWarning,
-    expandWidget,
     minimizeWidget,
     setCustomerPhoto,
     retryTryOn,
@@ -75,29 +74,7 @@ export function FloatingTryOnWidget() {
     generatedResult?.generatedImageDataUrl ?? originalPhotoDataUrl;
 
   if (!isExpanded) {
-    return (
-      <div className="fixed bottom-4 right-4 z-50">
-        <button
-          type="button"
-          onClick={expandWidget}
-          data-testid="floating-tryon-launcher"
-          aria-label="Open Virtual Try-On widget"
-          className="flex items-center gap-2.5 rounded-full border border-zinc-200 bg-[#18181B] px-4 py-2.5 text-xs font-medium text-white shadow-lg transition-transform hover:scale-[1.02] hover:bg-zinc-800"
-        >
-          {originalPhotoDataUrl ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={originalPhotoDataUrl}
-              alt="Saved customer photo"
-              className="h-6 w-6 rounded-full border border-white/40 object-cover"
-            />
-          ) : (
-            <span className="h-2 w-2 rounded-full bg-emerald-400" />
-          )}
-          <span>Virtual Try-On</span>
-        </button>
-      </div>
-    );
+    return null;
   }
 
   const showUploaderOptions =
