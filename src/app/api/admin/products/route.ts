@@ -1,4 +1,4 @@
-import { revalidatePath } from "next/cache";
+import { revalidatePath, revalidateTag } from "next/cache";
 import { NextResponse } from "next/server";
 import { requireAdminSession } from "@/lib/admin-auth";
 import { handleApiError } from "@/server/errors/api-error";
@@ -29,6 +29,7 @@ export async function POST(request: Request) {
 
     const body = (await request.json()) as unknown;
     const created = await createAdminProduct(body);
+    revalidateTag("catalog", "max");
     revalidatePath("/");
     revalidatePath("/products");
     revalidatePath("/admin");

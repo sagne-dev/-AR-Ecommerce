@@ -4,7 +4,7 @@ import { ProductCatalogClient } from "@/features/products/components/ProductCata
 import type { ProductCategorySlug } from "@/features/products/types";
 import { loadStorefrontProducts } from "@/server/services/storefront-catalog.service";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 60;
 
 interface ProductsPageProps {
   searchParams: Promise<{

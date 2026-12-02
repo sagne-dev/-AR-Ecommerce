@@ -1,3 +1,4 @@
+import { unstable_cache } from "next/cache";
 import {
   getFeaturedProducts,
   getProductBySlug,
@@ -110,6 +111,33 @@ export function mapApiProductToStorefrontProduct(item: {
   };
 }
 
+const getCachedDbProducts = unstable_cache(
+  async () => {
+    const result = await listProducts({ limit: "200", page: "1" });
+    return result.data.map(mapApiProductToStorefrontProduct);
+  },
+  ["storefront-products-all"],
+  { revalidate: 60, tags: ["catalog"] },
+);
+
+const getCachedDbFeaturedProducts = unstable_cache(
+  async () => {
+    const result = await listProducts({ limit: "8", page: "1" });
+    return result.data.map(mapApiProductToStorefrontProduct);
+  },
+  ["storefront-products-featured"],
+  { revalidate: 60, tags: ["catalog"] },
+);
+
+const getCachedDbProductBySlug = unstable_cache(
+  async (slug: string) => {
+    const result = await getProductDetailBySlug(slug);
+    return mapApiProductToStorefrontProduct(result.data);
+  },
+  ["storefront-product-by-slug"],
+  { revalidate: 60, tags: ["catalog"] },
+);
+
 export async function loadStorefrontProducts(): Promise<{
   source: "database" | "mock";
   products: Product[];
@@ -119,10 +147,10 @@ export async function loadStorefrontProducts(): Promise<{
   }
 
   try {
-    const result = await listProducts({ limit: "200", page: "1" });
+    const products = await getCachedDbProducts();
     return {
       source: "database",
-      products: result.data.map(mapApiProductToStorefrontProduct),
+      products,
     };
   } catch {
     return { source: "mock", products: MOCK_PRODUCTS };
@@ -133,14 +161,19 @@ export async function loadStorefrontFeaturedProducts(): Promise<{
   source: "database" | "mock";
   products: Product[];
 }> {
-  const result = await loadStorefrontProducts();
-  if (result.source === "mock") {
+  if (!process.env.DATABASE_URL) {
     return { source: "mock", products: getFeaturedProducts() };
   }
-  return {
-    source: "database",
-    products: result.products.slice(0, 8),
-  };
+
+  try {
+    const products = await getCachedDbFeaturedProducts();
+    return {
+      source: "database",
+      products,
+    };
+  } catch {
+    return { source: "mock", products: getFeaturedProducts() };
+  }
 }
 
 export async function loadStorefrontProductBySlug(
@@ -151,10 +184,10 @@ export async function loadStorefrontProductBySlug(
   }
 
   try {
-    const result = await getProductDetailBySlug(slug);
+    const product = await getCachedDbProductBySlug(slug);
     return {
       source: "database",
-      product: mapApiProductToStorefrontProduct(result.data),
+      product,
     };
   } catch (error) {
     if (

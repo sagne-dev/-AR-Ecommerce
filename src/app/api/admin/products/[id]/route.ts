@@ -1,4 +1,4 @@
-import { revalidatePath } from "next/cache";
+import { revalidatePath, revalidateTag } from "next/cache";
 import { NextResponse } from "next/server";
 import { requireAdminSession } from "@/lib/admin-auth";
 import { handleApiError } from "@/server/errors/api-error";
@@ -18,6 +18,7 @@ export async function PATCH(request: Request, context: RouteContext) {
     const { id } = await context.params;
     const body = (await request.json()) as unknown;
     const updated = await updateAdminProduct(id, body);
+    revalidateTag("catalog", "max");
     revalidatePath("/");
     revalidatePath("/products");
     revalidatePath(`/products/${updated.slug}`);
@@ -34,6 +35,7 @@ export async function DELETE(_request: Request, context: RouteContext) {
 
     const { id } = await context.params;
     const deleted = await deleteAdminProduct(id);
+    revalidateTag("catalog", "max");
     revalidatePath("/");
     revalidatePath("/products");
     revalidatePath("/admin");

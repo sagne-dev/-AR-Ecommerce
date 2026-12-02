@@ -4,7 +4,7 @@ import { Footer } from "@/components/layout/Footer";
 import { ProductDetailClient } from "@/features/products/components/ProductDetailClient";
 import { loadStorefrontProductBySlug } from "@/server/services/storefront-catalog.service";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 60;
 
 interface ProductPageProps {
   params: Promise<{ slug: string }>;
