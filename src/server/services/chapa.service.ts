@@ -1,4 +1,4 @@
-import { getIntegrationEnv } from "@/lib/env";
+import { getIntegrationEnv, getPublicEnv } from "@/lib/env";
 import { ApiError } from "@/server/errors/api-error";
 
 interface ChapaInitializeResponse { status?: string; message?: string; data?: { checkout_url?: string; tx_ref?: string }; }
@@ -8,10 +8,12 @@ export async function initializeChapaPayment(input: { amount: string; email: str
   if (!env.CHAPA_SECRET_KEY || !env.CHAPA_CALLBACK_URL) {
     throw new ApiError("INTERNAL_SERVER_ERROR", "Chapa payment is not configured. Set CHAPA_SECRET_KEY and CHAPA_CALLBACK_URL.", 503);
   }
+  const appUrl = getPublicEnv().NEXT_PUBLIC_APP_URL.replace(/\/+$/, "");
+  const returnUrl = `${appUrl}/checkout/success?tx_ref=${encodeURIComponent(input.txRef)}`;
   const response = await fetch("https://api.chapa.co/v1/transaction/initialize", {
     method: "POST",
     headers: { Authorization: `Bearer ${env.CHAPA_SECRET_KEY}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ amount: input.amount, currency: "ETB", email: input.email, first_name: input.firstName, phone_number: input.phone, tx_ref: input.txRef, callback_url: env.CHAPA_CALLBACK_URL }),
+    body: JSON.stringify({ amount: input.amount, currency: "ETB", email: input.email, first_name: input.firstName, phone_number: input.phone, tx_ref: input.txRef, callback_url: env.CHAPA_CALLBACK_URL, return_url: returnUrl }),
   });
   const payload = (await response.json().catch(() => null)) as ChapaInitializeResponse | null;
   if (!response.ok || payload?.status !== "success" || !payload.data?.checkout_url) {

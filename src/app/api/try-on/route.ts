@@ -6,7 +6,12 @@ import { generateGeminiTryOnWithProductImage } from "@/server/services/try-on.se
 
 export async function POST(request: Request) {
   try {
-    const body: unknown = await request.json();
+    let body: unknown;
+    try {
+      body = await request.json();
+    } catch {
+      throw new ApiError("VALIDATION_ERROR", "Invalid JSON request body.", 400);
+    }
     const input = tryOnRequestSchema.parse(body);
     const prisma = getPrismaClient();
     const databaseProduct = await prisma.product.findFirst({

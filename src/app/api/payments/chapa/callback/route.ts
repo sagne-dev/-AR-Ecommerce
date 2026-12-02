@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { getCartSessionId } from "@/server/auth/cart-session";
 import { finalizeChapaPayment } from "@/server/repositories/order.repository";
 import { verifyChapaPayment } from "@/server/services/chapa.service";
 import { sendOrderEmail, sendOrderSms } from "@/server/services/notification.service";
@@ -10,6 +11,15 @@ async function processCallback(request: Request) {
   if (!txRef) return NextResponse.json({ error: { message: "Missing transaction reference." } }, { status: 400 });
   const paid = await verifyChapaPayment(txRef);
   const result = await finalizeChapaPayment(txRef, paid);
+  if (paid) {
+    const sessionId = await getCartSessionId().catch(() => null);
+    if (sessionId) {
+      const cart = await getPrismaClient().cart.findUnique({ where: { sessionId }, select: { id: true } });
+      if (cart) {
+        await getPrismaClient().cartItem.deleteMany({ where: { cartId: cart.id } });
+      }
+    }
+  }
   if (paid && result.updated) {
     const order = await getPrismaClient().order.findUnique({
       where: { id: result.order.id },

@@ -3,7 +3,6 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 import { useCart } from "@/features/cart/context/CartContext";
 import {
   checkoutFormSchema,
@@ -18,7 +17,6 @@ import { formatPrice } from "@/lib/format";
 type FieldErrors = Partial<Record<keyof CheckoutFormValues, string>>;
 
 export function CheckoutPageClient() {
-  const router = useRouter();
   const { items, itemCount, subtotal, isHydrated, syncMode } = useCart();
 
   const [fullName, setFullName] = useState("");
@@ -81,7 +79,7 @@ export function CheckoutPageClient() {
         customerPhone: phone,
         customerCity: parsed.data.city,
       });
-      router.push(response.data.checkoutUrl);
+      window.location.assign(response.data.checkoutUrl);
     } catch (error) {
       if (error instanceof ApiClientError && error.isUnavailable) {
         setOfflinePreviewNotice(
