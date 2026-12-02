@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useCart } from "@/features/cart/context/CartContext";
 import {
   checkoutFormSchema,
@@ -15,14 +15,49 @@ import {
 import { formatPrice } from "@/lib/format";
 
 type FieldErrors = Partial<Record<keyof CheckoutFormValues, string>>;
+type AuthStatus = "loading" | "authenticated" | "unauthenticated";
 
 export function CheckoutPageClient() {
   const { items, itemCount, subtotal, isHydrated, syncMode } = useCart();
 
+  const [authStatus, setAuthStatus] = useState<AuthStatus>("loading");
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [customerNote, setCustomerNote] = useState("");
   const [phone, setPhone] = useState("");
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function loadSession() {
+      try {
+        const res = await fetch("/api/auth/me", { cache: "no-store" });
+        const payload = (await res.json().catch(() => null)) as {
+          data?: {
+            authenticated?: boolean;
+            customer?: { name?: string; email?: string } | null;
+          };
+        } | null;
+
+        if (cancelled) return;
+
+        if (res.ok && payload?.data?.authenticated && payload.data.customer) {
+          setAuthStatus("authenticated");
+          setFullName((prev) => prev || payload.data?.customer?.name || "");
+          setEmail((prev) => prev || payload.data?.customer?.email || "");
+        } else {
+          setAuthStatus("unauthenticated");
+        }
+      } catch {
+        if (!cancelled) setAuthStatus("unauthenticated");
+      }
+    }
+
+    void loadSession();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [submitting, setSubmitting] = useState(false);
@@ -113,7 +148,7 @@ export function CheckoutPageClient() {
         You will be redirected to Chapa to complete your payment securely. This store does not collect card details.
       </div>
 
-      {!isHydrated ? (
+      {!isHydrated || authStatus === "loading" ? (
         <div className="h-64 animate-pulse rounded-2xl bg-zinc-100" />
       ) : items.length === 0 ? (
         <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-zinc-200 bg-zinc-50/70 px-6 py-16 text-center">
@@ -132,12 +167,67 @@ export function CheckoutPageClient() {
         </div>
       ) : (
         <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-start lg:gap-10">
-          {/* Shipping Details Form */}
-          <form
-            onSubmit={handleSubmit}
-            noValidate
-            className="space-y-5 rounded-2xl border border-zinc-200 bg-white p-6 lg:col-span-7"
-          >
+          {authStatus === "unauthenticated" ? (
+            <div className="space-y-5 rounded-2xl border border-zinc-200 bg-white p-6 lg:col-span-7">
+              <p className="text-[11px] font-medium uppercase tracking-[0.16em] text-zinc-500">
+                Account Required
+              </p>
+              <h2 className="text-xl font-medium text-zinc-900">
+                Sign in to place your order
+              </h2>
+              <p className="text-sm leading-relaxed text-zinc-600">
+                Your bag items are saved. Sign in with Google or your email to
+                continue to payment and track your order.
+              </p>
+
+              <div className="space-y-3 pt-2">
+                <a
+                  href="/api/auth/google?next=%2Fcheckout"
+                  className="flex w-full items-center justify-center gap-3 rounded-full border border-zinc-300 bg-white px-5 py-3 text-xs font-medium text-zinc-900 transition-colors hover:bg-zinc-50"
+                >
+                  <svg className="h-4 w-4" viewBox="0 0 24 24" aria-hidden="true">
+                    <path
+                      fill="#4285F4"
+                      d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"
+                    />
+                    <path
+                      fill="#34A853"
+                      d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z"
+                    />
+                    <path
+                      fill="#FBBC05"
+                      d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z"
+                    />
+                    <path
+                      fill="#EA4335"
+                      d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z"
+                    />
+                  </svg>
+                  <span>Continue with Google</span>
+                </a>
+
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <Link
+                    href="/login?next=%2Fcheckout"
+                    className="flex items-center justify-center rounded-full bg-[#111111] px-5 py-3 text-xs font-medium uppercase tracking-[0.14em] text-white transition-colors hover:bg-zinc-800"
+                  >
+                    Sign in with Email
+                  </Link>
+                  <Link
+                    href="/register?next=%2Fcheckout"
+                    className="flex items-center justify-center rounded-full border border-zinc-300 px-5 py-3 text-xs font-medium uppercase tracking-[0.14em] text-zinc-900 transition-colors hover:bg-zinc-50"
+                  >
+                    Create Account
+                  </Link>
+                </div>
+              </div>
+            </div>
+          ) : (
+            <form
+              onSubmit={handleSubmit}
+              noValidate
+              className="space-y-5 rounded-2xl border border-zinc-200 bg-white p-6 lg:col-span-7"
+            >
             <h2 className="text-sm font-semibold uppercase tracking-wider text-zinc-900">
               Shipping Information
             </h2>
@@ -231,6 +321,7 @@ export function CheckoutPageClient() {
               {submitting ? "Redirecting to Chapa..." : "Continue to Payment"}
             </button>
           </form>
+          )}
 
           {/* Order Summary Sidebar */}
           <aside

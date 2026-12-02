@@ -51,8 +51,12 @@ export function getCustomerCookieOptions(maxAge = CUSTOMER_SESSION_TTL_SECONDS) 
 }
 
 export async function getCustomerSession(): Promise<CustomerSession | null> {
-  const store = await cookies();
-  return verifyCustomerSessionToken(store.get(CUSTOMER_SESSION_COOKIE)?.value);
+  try {
+    const store = await cookies();
+    return verifyCustomerSessionToken(store.get(CUSTOMER_SESSION_COOKIE)?.value);
+  } catch {
+    return null;
+  }
 }
 
 export async function requireCustomerSession(): Promise<CustomerSession> {

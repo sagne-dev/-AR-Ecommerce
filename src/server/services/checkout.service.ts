@@ -36,12 +36,14 @@ export async function processMockCheckout(
   sessionId: string | null,
   rawBody: unknown = {},
   repo: OrderRepositoryPort = orderRepository,
+  authenticatedCustomer?: { customerId: string; email: string; name: string },
 ) {
   if (!sessionId) throw new ApiError("VALIDATION_ERROR", "Your shopping cart is empty.", 400);
   const parsed = checkoutRequestSchema.parse(rawBody);
   const order = await repo.createMockOrderTransaction(sessionId, {
-    customerName: parsed.customerName,
-    customerEmail: parsed.customerEmail,
+    customerId: authenticatedCustomer?.customerId,
+    customerName: parsed.customerName ?? authenticatedCustomer?.name,
+    customerEmail: parsed.customerEmail ?? authenticatedCustomer?.email,
     customerPhone: parsed.customerPhone,
     customerCity: parsed.customerCity,
   });
@@ -70,15 +72,22 @@ export async function processMockCheckout(
   };
 }
 
-export async function processChapaCheckout(sessionId: string | null, rawBody: unknown = {}) {
+export async function processChapaCheckout(
+  sessionId: string | null,
+  rawBody: unknown = {},
+  authenticatedCustomer?: { customerId: string; email: string; name: string },
+) {
   if (!sessionId) throw new ApiError("VALIDATION_ERROR", "Your shopping cart is empty.", 400);
   const parsed = checkoutRequestSchema.parse(rawBody);
-  if (!parsed.customerEmail || !parsed.customerName) {
+  const customerEmail = authenticatedCustomer?.email ?? parsed.customerEmail;
+  const customerName = parsed.customerName ?? authenticatedCustomer?.name;
+  if (!customerEmail || !customerName) {
     throw new ApiError("VALIDATION_ERROR", "Name and email are required for Chapa checkout.", 400);
   }
   const order = await orderRepository.createChapaOrderTransaction(sessionId, {
-    customerName: parsed.customerName,
-    customerEmail: parsed.customerEmail,
+    customerId: authenticatedCustomer?.customerId,
+    customerName,
+    customerEmail,
     customerPhone: parsed.customerPhone,
     customerCity: parsed.customerCity,
   });
@@ -86,8 +95,8 @@ export async function processChapaCheckout(sessionId: string | null, rawBody: un
   try {
     const checkout = await initializeChapaPayment({
       amount: order.total.toString(),
-      email: parsed.customerEmail,
-      firstName: parsed.customerName.split(/\s+/)[0] ?? parsed.customerName,
+      email: customerEmail,
+      firstName: customerName.split(/\s+/)[0] ?? customerName,
       phone: parsed.customerPhone,
       txRef: `virtualfit-${order.id}`,
     });

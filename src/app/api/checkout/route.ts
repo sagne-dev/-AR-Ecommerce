@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { requireCustomerSession } from "@/lib/customer-auth";
 import { getCartSessionId } from "@/server/auth/cart-session";
 import { ApiError, handleApiError } from "@/server/errors/api-error";
 import { processChapaCheckout, processMockCheckout } from "@/server/services/checkout.service";
@@ -15,13 +16,14 @@ export async function POST(request: NextRequest) {
       }
     }
 
+    const customerSession = await requireCustomerSession();
     const sessionId = await getCartSessionId();
     const mode = request.nextUrl.searchParams.get("mode");
     if (mode === "chapa") {
-      const result = await processChapaCheckout(sessionId, body);
+      const result = await processChapaCheckout(sessionId, body, customerSession);
       return NextResponse.json({ data: result }, { status: 200 });
     }
-    const result = await processMockCheckout(sessionId, body);
+    const result = await processMockCheckout(sessionId, body, undefined, customerSession);
     return NextResponse.json({ data: result }, { status: 201 });
   } catch (error) {
     return handleApiError(error);

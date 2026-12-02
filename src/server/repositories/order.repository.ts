@@ -2,6 +2,7 @@ import { getPrismaClient } from "@/lib/prisma";
 import { ApiError } from "@/server/errors/api-error";
 
 export interface CheckoutCustomerInput {
+  customerId?: string;
   customerName?: string;
   customerEmail?: string;
   customerPhone?: string;
@@ -72,8 +73,18 @@ async function createOrderTransaction(
     }
 
     const subtotalStr = (subtotalCents / 100).toFixed(2);
-    let customerId: string | undefined;
-    if (customerInput?.customerEmail) {
+    let customerId: string | undefined = customerInput?.customerId;
+    if (customerId) {
+      if (customerInput?.customerPhone || customerInput?.customerName) {
+        await tx.customer.updateMany({
+          where: { id: customerId },
+          data: {
+            ...(customerInput.customerName ? { name: customerInput.customerName } : {}),
+            ...(customerInput.customerPhone ? { phone: customerInput.customerPhone } : {}),
+          },
+        });
+      }
+    } else if (customerInput?.customerEmail) {
       const customer = await tx.customer.upsert({
         where: { email: customerInput.customerEmail.toLowerCase() },
         update: {

@@ -307,5 +307,13 @@ describe("Route Handler validation without live DB", () => {
     });
     const resCheckout = await postCheckoutRoute(reqCheckout);
     expect(resCheckout.status).toBe(400);
+
+    const reqUnauthCheckout = new NextRequest("http://localhost:3000/api/checkout?mode=chapa", {
+      method: "POST",
+      headers: { "content-type": "application/json", "content-length": "2" },
+      body: "{}",
+    });
+    const resUnauthCheckout = await postCheckoutRoute(reqUnauthCheckout);
+    expect(resUnauthCheckout.status).toBe(401);
   });
 });
